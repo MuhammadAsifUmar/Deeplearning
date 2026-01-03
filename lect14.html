@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 14: DeepFunction & Imbalance</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 350px;
+        }
+
+        .nav-item.active {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #4338ca; /* Indigo 700 */
+            border-left: 4px solid #4f46e5; /* Indigo 600 */
+        }
+
+        /* Interactive Card Hover */
+        .interactive-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .interactive-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Custom Range Slider */
+        input[type=range] {
+            -webkit-appearance: none; 
+            background: transparent; 
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #4f46e5;
+            cursor: pointer;
+            margin-top: -6px; 
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: #cbd5e1;
+            border-radius: 2px;
+        }
+    </style>
+    <!-- Chosen Palette: Indigo (Primary) + Emerald (Metric Learning) + Rose (Softmax/Imbalance) + Slate (Neutral) -->
+    <!-- Application Structure Plan:
+         1. Imbalance Simulator: Visualizing how majority class overwhelms minority in standard classification.
+         2. Metric Space Lab: Toggle between Softmax and Center Loss to see cluster tightening.
+         3. DeepFunction Arch: Visual diagram of the CNN+LSTM+Attention pipeline handling Functional Data.
+         4. Quiz: Exam Prep.
+         Rationale: Logic flow moves from the problem (Imbalance) -> the core solution (Metric Learning) -> the specific implementation (DeepFunction).
+    -->
+    <!-- Visualization & Content Choices:
+         - Imbalance Sim: Chart.js Scatter plot dynamically adding points to show class dominance.
+         - Metric Lab: DOM-based animation moving points towards centroids.
+         - Arch: Interactive cards explaining FCN, LSTM, Attention roles.
+         - NO SVG graphics used. NO Mermaid JS used.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white p-4 shadow-sm flex justify-between items-center z-20 border-b border-slate-200">
+        <h1 class="font-bold text-indigo-700">Lecture 14: DeepFunction</h1>
+        <button id="menu-btn" class="text-slate-600 focus:outline-none p-2 border rounded hover:bg-slate-50">
+            ☰ Menu
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-72 flex-shrink-0 border-r border-slate-200 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 h-full shadow-lg md:shadow-none">
+        <div class="p-6 border-b border-slate-100 hidden md:block bg-gradient-to-r from-indigo-50 to-white">
+            <h1 class="font-bold text-2xl text-indigo-800 tracking-tight">Metric Learning</h1>
+            <p class="text-xs text-indigo-500 font-semibold uppercase tracking-wider mt-1">Lecture 14 Companion</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navigate('imbalance')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors active" id="nav-imbalance">1. The Imbalance Problem</button></li>
+                <li><button onclick="navigate('metric')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-metric">2. Center Loss Visualizer</button></li>
+                <li><button onclick="navigate('arch')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-arch">3. DeepFunction Arch</button></li>
+                <li><button onclick="navigate('quiz')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-quiz">4. Exam Prep</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50">
+            <div class="text-xs text-slate-400 text-center">Interactive Study Aid</div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 relative w-full" id="main-content">
+
+        <!-- SECTION 1: IMBALANCE PROBLEM -->
+        <section id="imbalance" class="section-content max-w-5xl mx-auto space-y-8 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">The Imbalance Problem</h2>
+                <p class="text-slate-600 mb-6">
+                    In manufacturing, 99% of products are "Normal". Only 1% are "Defects". Standard models optimize for accuracy, often ignoring the minority class entirely.
+                </p>
+
+                <div class="flex flex-col lg:flex-row gap-8">
+                    <!-- Scatter Chart -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 flex-grow">
+                        <div class="chart-container">
+                            <canvas id="imbalanceChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="lg:w-80 space-y-6">
+                        <div class="bg-rose-50 p-4 rounded-xl border border-rose-100">
+                            <label class="block text-sm font-bold text-rose-900 mb-2">Imbalance Ratio</label>
+                            <input type="range" id="ratio-slider" min="1" max="50" value="10" class="w-full mb-2 accent-rose-600" oninput="updateImbalance(this.value)">
+                            <div class="flex justify-between text-xs text-rose-700">
+                                <span>Balanced (1:1)</span>
+                                <span id="ratio-val" class="font-bold">1:10</span>
+                                <span>Severe (1:50)</span>
+                            </div>
+                        </div>
+
+                        <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 text-sm text-slate-600">
+                            <strong>Observation:</strong> As the ratio increases, the "Normal" class (Blue) dominates the feature space. The decision boundary (imaginary line) shifts, often misclassifying the few "Defect" (Red) points just to satisfy the majority and minimize overall loss.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: METRIC LEARNING (CENTER LOSS) -->
+        <section id="metric" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">Metric Learning: Center Loss</h2>
+                <p class="text-slate-600 mb-6">
+                    Standard Softmax only separates classes. <strong>Center Loss</strong> actively pulls points towards their class center, creating tight, compact clusters that resist being overwhelmed.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <!-- Visualization -->
+                    <div class="relative h-80 bg-slate-50 border border-slate-200 rounded-xl overflow-hidden flex items-center justify-center" id="metric-viz">
+                        <!-- Points simulated by divs -->
+                        <div id="center-normal" class="absolute w-4 h-4 bg-blue-600 rounded-full z-10 transition-all duration-1000 border-2 border-white shadow-sm" style="top: 50%; left: 30%;"></div>
+                        <div id="center-defect" class="absolute w-4 h-4 bg-red-600 rounded-full z-10 transition-all duration-1000 border-2 border-white shadow-sm" style="top: 50%; left: 70%;"></div>
+                        
+                        <!-- Dynamic points appended here via JS -->
+                    </div>
+
+                    <!-- Controls & Explanation -->
+                    <div class="space-y-6">
+                        <div class="flex gap-4">
+                            <button onclick="applyLoss('softmax')" class="flex-1 py-3 bg-white border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 transition font-bold">
+                                Softmax Only
+                            </button>
+                            <button onclick="applyLoss('center')" class="flex-1 py-3 bg-indigo-600 text-white rounded-lg shadow-lg hover:bg-indigo-700 transition active:scale-95 font-bold">
+                                + Center Loss
+                            </button>
+                        </div>
+
+                        <div id="loss-desc" class="p-5 bg-indigo-50 border-l-4 border-indigo-500 rounded-r-lg text-sm text-indigo-900 transition-all">
+                            Click a button to visualize the embedding space behavior.
+                        </div>
+
+                        <div class="p-4 bg-emerald-50 rounded-lg border border-emerald-100">
+                            <h4 class="font-bold text-emerald-800 text-sm mb-1">Why it works for Imbalance?</h4>
+                            <p class="text-xs text-emerald-700">
+                                Even if there are only 5 defect samples, Center Loss forces them into a tiny, dense ball. This makes them geometrically distinct from the massive Normal cluster, rather than being scattered and ignored by the decision boundary.
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: DEEPFUNCTION ARCHITECTURE -->
+        <section id="arch" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">DeepFunction Architecture</h2>
+                <p class="text-slate-600 mb-6">
+                    Handling "Functional Data" (complex time-series signals) requires a specialized hybrid network.
+                </p>
+                
+                <div class="flex flex-col gap-4">
+                    <!-- Input -->
+                    <div class="flex items-center gap-4">
+                        <div class="w-32 text-right text-sm font-bold text-slate-500 uppercase tracking-wider">Input</div>
+                        <div class="flex-grow p-4 bg-slate-100 rounded-lg border border-slate-200 text-xs font-mono text-slate-600">
+                            Multichannel Functional Data (Time Series: Torque, Speed...)
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="flex justify-center"><span class="text-slate-300 text-xl">↓</span></div>
+
+                    <!-- Layers -->
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div class="interactive-card p-4 bg-orange-50 border border-orange-100 rounded-xl text-center">
+                            <div class="w-8 h-8 bg-orange-200 text-orange-700 rounded-full flex items-center justify-center mx-auto mb-2 font-bold">1</div>
+                            <h3 class="font-bold text-orange-800">FCN (CNN)</h3>
+                            <p class="text-xs text-orange-700 mt-2">Extracts local features from signal curves (spikes, drops, patterns).</p>
+                        </div>
+                        <div class="interactive-card p-4 bg-blue-50 border border-blue-100 rounded-xl text-center">
+                            <div class="w-8 h-8 bg-blue-200 text-blue-700 rounded-full flex items-center justify-center mx-auto mb-2 font-bold">2</div>
+                            <h3 class="font-bold text-blue-800">LSTM</h3>
+                            <p class="text-xs text-blue-700 mt-2">Captures temporal dependencies (the sequence of events matters).</p>
+                        </div>
+                        <div class="interactive-card p-4 bg-purple-50 border border-purple-100 rounded-xl text-center">
+                            <div class="w-8 h-8 bg-purple-200 text-purple-700 rounded-full flex items-center justify-center mx-auto mb-2 font-bold">3</div>
+                            <h3 class="font-bold text-purple-800">Attention</h3>
+                            <p class="text-xs text-purple-700 mt-2">Focuses weights on critical moments (e.g., cross-threading instant).</p>
+                        </div>
+                    </div>
+
+                    <!-- Arrow -->
+                    <div class="flex justify-center"><span class="text-slate-300 text-xl">↓</span></div>
+
+                    <!-- Loss -->
+                    <div class="flex items-center gap-4">
+                        <div class="w-32 text-right text-sm font-bold text-slate-500 uppercase tracking-wider">Joint Loss</div>
+                        <div class="flex-grow p-4 bg-emerald-50 rounded-lg border border-emerald-200 text-center font-bold text-emerald-800 shadow-sm">
+                            L = L<sub>Softmax</sub> + λ * L<sub>Center</sub>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: QUIZ -->
+        <section id="quiz" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Final Exam Preparation</h2>
+                
+                <div class="space-y-4">
+                    <!-- Q1 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans1')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q1: Why use Functional Data over static images?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans1" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            Functional data (time-series signals) captures the <strong>dynamics</strong> of the process (e.g., how torque changes over time), which contains richer information for diagnosing defects than a static snapshot. It represents the "physics" of the event.
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans2')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q2: What is the main benefit of Center Loss?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans2" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            It minimizes **Intra-class Variance**. By pulling all samples of the same class towards a center point, it creates very compact clusters. This improves generalization and makes the minority class robust against being overwhelmed by the majority.
+                        </div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans3')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q3: What role does the LSTM play?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans3" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            The LSTM (Long Short-Term Memory) handles the sequential nature of the data. A simple CNN might recognize a shape, but the LSTM understands the *order* of events (e.g., torque spike *before* speed drop implies a specific defect type).
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + sectionId).classList.add('active');
+
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // --- Imbalance Chart Logic ---
+        const ctxImbalance = document.getElementById('imbalanceChart').getContext('2d');
+        let imbalanceChart = new Chart(ctxImbalance, {
+            type: 'scatter',
+            data: { datasets: [] },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: { x: { display: false }, y: { display: false } },
+                plugins: { legend: { position: 'bottom' } }
+            }
+        });
+
+        function updateImbalance(ratio) {
+            document.getElementById('ratio-val').innerText = `1:${ratio}`;
+            
+            // Generate Data
+            const normalCount = 100;
+            const defectCount = Math.max(2, Math.floor(100 / ratio));
+            
+            const normalData = Array.from({length: normalCount}, () => ({
+                x: Math.random() * 0.8,
+                y: Math.random() * 0.8
+            }));
+            
+            // Defects clustered in top right
+            const defectData = Array.from({length: defectCount}, () => ({
+                x: 0.7 + Math.random() * 0.2,
+                y: 0.7 + Math.random() * 0.2
+            }));
+
+            imbalanceChart.data.datasets = [
+                {
+                    label: 'Normal (Majority)',
+                    data: normalData,
+                    backgroundColor: '#3b82f6', // Blue
+                    pointRadius: 4
+                },
+                {
+                    label: 'Defect (Minority)',
+                    data: defectData,
+                    backgroundColor: '#ef4444', // Red
+                    pointRadius: 6
+                }
+            ];
+            imbalanceChart.update();
+        }
+        updateImbalance(10); // Init
+
+        // --- Metric Learning Visualization Logic ---
+        function generateClusterPoints(count, centerX, centerY, spread) {
+            return Array.from({length: count}, () => ({
+                top: centerY + (Math.random() - 0.5) * spread + '%',
+                left: centerX + (Math.random() - 0.5) * spread + '%'
+            }));
+        }
+
+        const vizContainer = document.getElementById('metric-viz');
+        
+        // Initial Points (DOM elements for animation)
+        function initPoints() {
+            // Clear existing points except centers
+            document.querySelectorAll('.data-point').forEach(e => e.remove());
+            
+            const normalPoints = generateClusterPoints(30, 30, 50, 40); // Spread out
+            const defectPoints = generateClusterPoints(10, 70, 50, 40); // Spread out
+
+            normalPoints.forEach(p => createPoint(p, 'bg-blue-400'));
+            defectPoints.forEach(p => createPoint(p, 'bg-red-400'));
+        }
+
+        function createPoint(pos, colorClass) {
+            const div = document.createElement('div');
+            div.className = `data-point absolute w-2 h-2 rounded-full ${colorClass} transition-all duration-1000 ease-out`;
+            div.style.top = pos.top;
+            div.style.left = pos.left;
+            // Store original random pos for Softmax view
+            div.dataset.origTop = pos.top;
+            div.dataset.origLeft = pos.left;
+            vizContainer.appendChild(div);
+        }
+
+        function applyLoss(type) {
+            const points = document.querySelectorAll('.data-point');
+            const desc = document.getElementById('loss-desc');
+
+            if (type === 'softmax') {
+                // Scatter them back to original loose clusters
+                points.forEach(p => {
+                    p.style.top = p.dataset.origTop;
+                    p.style.left = p.dataset.origLeft;
+                });
+                desc.innerHTML = "<strong>Softmax Loss:</strong> Classes are separated, but points are scattered loosely. The minority class is sparse and weak against the decision boundary.";
+                desc.className = "p-5 bg-rose-50 border-l-4 border-rose-500 rounded-r-lg text-sm text-rose-900 transition-all";
+            } else {
+                // Center Loss: Pull tight to centers (30,50 and 70,50)
+                points.forEach(p => {
+                    const isRed = p.classList.contains('bg-red-400');
+                    const targetX = isRed ? 70 : 30;
+                    const targetY = 50;
+                    
+                    // Add small random jitter so they don't perfectly overlap
+                    const jitterX = (Math.random() - 0.5) * 5; 
+                    const jitterY = (Math.random() - 0.5) * 5;
+
+                    p.style.left = (targetX + jitterX) + '%';
+                    p.style.top = (targetY + jitterY) + '%';
+                });
+                desc.innerHTML = "<strong>Center Loss:</strong> Gravity is turned on! Points are pulled tightly to their class centroids. The minority class becomes a dense, hard nugget that is easy to distinguish.";
+                desc.className = "p-5 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-lg text-sm text-emerald-900 transition-all";
+            }
+        }
+        
+        initPoints();
+
+        // --- Quiz Toggle ---
+        function toggleAnswer(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('animate-fade-in-down');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        // CSS Helper
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+          .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+          .animate-fade-in-down { animation: fadeInDown 0.3s ease-out; }
+          @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes fadeInDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>

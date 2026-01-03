@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 15: Generative Adversarial Networks</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 300px;
+        }
+
+        .nav-item.active {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #4338ca; /* Indigo 700 */
+            border-left: 4px solid #4f46e5; /* Indigo 600 */
+        }
+
+        /* Interactive Card Hover */
+        .interactive-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .interactive-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Latent Space Visuals */
+        .face-placeholder {
+            transition: all 0.5s ease;
+            filter: grayscale(100%);
+        }
+        .face-placeholder.active {
+            filter: grayscale(0%);
+            transform: scale(1.05);
+        }
+    </style>
+    <!-- Chosen Palette: Indigo (Primary) + Rose (Discriminator) + Emerald (Generator) + Slate (Neutral) -->
+    <!-- Structure:
+         1. The Minimax Game: Interactive slider balancing Generator vs Discriminator power.
+         2. Vector Arithmetic: Visual equation (Man + Glasses - Woman = ?).
+         3. CycleGAN Sim: Concept visualizer for Horse <-> Zebra.
+         4. Quiz: Exam Prep.
+         Rationale: Logic moves from core theory (Minimax) -> latent space properties -> advanced architectures.
+    -->
+    <!-- Visualization & Content Choices:
+         - Minimax: DOM-based animation changing colors and text based on balance slider.
+         - Arithmetic: Simple image/emoji equation reveal.
+         - CycleGAN: Flow diagram with icons.
+         - NO SVG graphics used. NO Mermaid JS used.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white p-4 shadow-sm flex justify-between items-center z-20 border-b border-slate-200">
+        <h1 class="font-bold text-indigo-700">Lecture 15: GANs</h1>
+        <button id="menu-btn" class="text-slate-600 focus:outline-none p-2 border rounded hover:bg-slate-50">
+            ☰ Menu
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-72 flex-shrink-0 border-r border-slate-200 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 h-full shadow-lg md:shadow-none">
+        <div class="p-6 border-b border-slate-100 hidden md:block bg-gradient-to-r from-indigo-50 to-white">
+            <h1 class="font-bold text-2xl text-indigo-800 tracking-tight">GANs</h1>
+            <p class="text-xs text-indigo-500 font-semibold uppercase tracking-wider mt-1">Lecture 15 Companion</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navigate('game')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors active" id="nav-game">1. The Minimax Game</button></li>
+                <li><button onclick="navigate('arithmetic')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-arithmetic">2. Vector Arithmetic</button></li>
+                <li><button onclick="navigate('cycle')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-cycle">3. CycleGAN Logic</button></li>
+                <li><button onclick="navigate('quiz')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-quiz">4. Exam Prep</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50">
+            <div class="text-xs text-slate-400 text-center">Interactive Study Aid</div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 relative w-full" id="main-content">
+
+        <!-- SECTION 1: THE MINIMAX GAME -->
+        <section id="game" class="section-content max-w-5xl mx-auto space-y-8 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">The Adversarial Game</h2>
+                <p class="text-slate-600 mb-6">
+                    GAN training is a delicate balance. If $D$ is too good, $G$ learns nothing (vanishing gradients). If $G$ collapses, it produces garbage.
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Visualization Area -->
+                    <div class="bg-slate-900 rounded-xl border border-slate-800 p-6 relative h-80 flex flex-col items-center justify-center overflow-hidden shadow-inner">
+                        
+                        <!-- Generator Output -->
+                        <div id="gen-output" class="w-32 h-32 bg-slate-700 rounded-lg flex items-center justify-center text-xs text-slate-400 transition-all duration-500 border-4 border-transparent shadow-lg">
+                            Noise
+                        </div>
+                        <p class="text-xs text-slate-500 mt-2 font-mono">Generator Output</p>
+
+                        <!-- Discriminator Status -->
+                        <div id="disc-status" class="absolute top-4 right-4 bg-rose-600 text-white text-xs px-2 py-1 rounded opacity-0 transition-opacity font-bold">
+                            Detected: FAKE
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="space-y-6">
+                        <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100">
+                            <label class="block text-sm font-bold text-indigo-900 mb-4">Training Balance Slider</label>
+                            <input type="range" id="balance-slider" min="0" max="100" value="50" class="w-full mb-2 accent-indigo-600 h-2 bg-indigo-200 rounded-lg appearance-none cursor-pointer" oninput="updateGame(this.value)">
+                            <div class="flex justify-between text-xs text-indigo-700 font-bold mt-2">
+                                <span>Discriminator Dominates</span>
+                                <span>Balanced</span>
+                                <span>Generator Wins</span>
+                            </div>
+                        </div>
+
+                        <div id="game-feedback" class="p-4 rounded-xl border border-slate-200 bg-white text-sm text-slate-600 shadow-sm transition-all">
+                            Adjust the slider to see how training stability changes.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: VECTOR ARITHMETIC -->
+        <section id="arithmetic" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">Latent Vector Arithmetic</h2>
+                <p class="text-slate-600 mb-6">
+                    In the latent space $z$, semantic features can be added or subtracted. For example: $z_{sunglasses} - z_{empty} + z_{woman} = ?$
+                </p>
+
+                <div class="flex flex-col md:flex-row items-center justify-center gap-4 md:gap-8 bg-slate-50 p-8 rounded-xl border border-slate-200">
+                    <!-- Term 1: Man with Glasses -->
+                    <div class="text-center">
+                        <div class="w-24 h-24 bg-blue-100 rounded-lg flex items-center justify-center border-2 border-blue-200 mb-2 text-4xl shadow-sm">👨👓</div>
+                        <span class="text-xs font-bold text-slate-500">Man w/ Glasses</span>
+                    </div>
+
+                    <div class="text-2xl font-bold text-slate-400">-</div>
+
+                    <!-- Term 2: Man -->
+                    <div class="text-center">
+                        <div class="w-24 h-24 bg-slate-100 rounded-lg flex items-center justify-center border-2 border-slate-200 mb-2 text-4xl shadow-sm">👨</div>
+                        <span class="text-xs font-bold text-slate-500">Man</span>
+                    </div>
+
+                    <div class="text-2xl font-bold text-slate-400">+</div>
+
+                    <!-- Term 3: Woman -->
+                    <div class="text-center">
+                        <div class="w-24 h-24 bg-rose-100 rounded-lg flex items-center justify-center border-2 border-rose-200 mb-2 text-4xl shadow-sm">👩</div>
+                        <span class="text-xs font-bold text-slate-500">Woman</span>
+                    </div>
+
+                    <div class="text-2xl font-bold text-slate-400">=</div>
+
+                    <!-- Result -->
+                    <div class="text-center group cursor-pointer" onclick="revealResult()">
+                        <div id="arith-result" class="w-24 h-24 bg-indigo-600 rounded-lg flex items-center justify-center border-4 border-indigo-200 mb-2 text-white font-bold text-2xl shadow-lg transition-all hover:scale-105 active:scale-95">
+                            ?
+                        </div>
+                        <span class="text-xs font-bold text-indigo-600">Click to Reveal</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: CYCLEGAN LOGIC -->
+        <section id="cycle" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Cycle Consistency</h2>
+                
+                <div class="flex flex-col gap-8 items-center">
+                    <div class="flex flex-col md:flex-row items-center gap-4 w-full justify-center">
+                        <!-- Domain X -->
+                        <div class="p-6 bg-orange-50 border border-orange-200 rounded-xl text-center w-40 shadow-sm">
+                            <div class="text-5xl mb-3">🐎</div>
+                            <div class="text-xs font-bold text-orange-800 uppercase tracking-wide">Real Horse</div>
+                        </div>
+
+                        <!-- Generator G -->
+                        <div class="flex flex-col items-center">
+                            <div class="h-1 w-12 bg-slate-300"></div>
+                            <div class="px-4 py-2 bg-slate-800 text-white rounded-full text-xs font-bold my-1 shadow-md">G</div>
+                            <div class="h-1 w-12 bg-slate-300"></div>
+                        </div>
+
+                        <!-- Fake Y -->
+                        <div class="p-6 bg-slate-50 border-2 border-dashed border-slate-300 rounded-xl text-center w-40">
+                            <div class="text-5xl mb-3 opacity-80">🦓</div>
+                            <div class="text-xs font-bold text-slate-500 uppercase tracking-wide">Fake Zebra</div>
+                        </div>
+
+                        <!-- Generator F -->
+                        <div class="flex flex-col items-center">
+                            <div class="h-1 w-12 bg-slate-300"></div>
+                            <div class="px-4 py-2 bg-slate-800 text-white rounded-full text-xs font-bold my-1 shadow-md">F</div>
+                            <div class="h-1 w-12 bg-slate-300"></div>
+                        </div>
+
+                        <!-- Reconstructed X -->
+                        <div class="p-6 bg-orange-50 border border-orange-200 rounded-xl text-center w-40 relative shadow-sm">
+                            <div class="text-5xl mb-3">🐎</div>
+                            <div class="text-xs font-bold text-orange-800 uppercase tracking-wide">Reconstructed</div>
+                            <div class="absolute -bottom-10 left-0 right-0 text-center text-xs text-rose-500 font-mono font-bold bg-rose-50 px-2 py-1 rounded border border-rose-100">Loss: || x - F(G(x)) ||</div>
+                        </div>
+                    </div>
+
+                    <div class="p-6 bg-emerald-50 border-l-4 border-emerald-500 rounded-r-lg text-sm text-emerald-900 max-w-3xl shadow-sm mt-4">
+                        <strong class="text-emerald-700 block mb-1 text-lg">Why Cycle Consistency?</strong>
+                        Without this loop, the generator could turn the horse into <em>any</em> zebra image. The cycle constraint forces it to preserve the specific pose and background of the original horse, ensuring a meaningful translation rather than random generation.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: QUIZ -->
+        <section id="quiz" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Final Exam Preparation</h2>
+                
+                <div class="space-y-4">
+                    <!-- Q1 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans1')" class="w-full text-left p-5 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center group-hover:shadow-sm">
+                            <span class="font-bold text-slate-700">Q1: What is Mode Collapse?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans1" class="hidden p-5 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            Mode Collapse occurs when the Generator finds <strong>one</strong> specific image that successfully fools the Discriminator and produces *only* that image repeatedly (e.g., generating only the number "1"), losing all diversity.
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans2')" class="w-full text-left p-5 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center group-hover:shadow-sm">
+                            <span class="font-bold text-slate-700">Q2: How does StyleGAN control features?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans2" class="hidden p-5 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            It uses <strong>Adaptive Instance Normalization (AdaIN)</strong> to inject style vectors ($w$) into different layers of the synthesis network. Early layers control coarse features (pose), while later layers control fine details (texture, color).
+                        </div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans3')" class="w-full text-left p-5 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center group-hover:shadow-sm">
+                            <span class="font-bold text-slate-700">Q3: Why are GANs hard to train?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans3" class="hidden p-5 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            It is a <strong>Minimax Game</strong> (Zero-sum). The two networks must improve at a balanced rate. If one gets too strong (e.g., perfect Discriminator), gradients vanish or explode, causing the other to fail to learn.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + sectionId).classList.add('active');
+
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // --- Minimax Game Logic ---
+        function updateGame(val) {
+            const genOutput = document.getElementById('gen-output');
+            const discStatus = document.getElementById('disc-status');
+            const feedback = document.getElementById('game-feedback');
+
+            // Reset Styles
+            genOutput.className = "w-32 h-32 rounded-lg flex items-center justify-center text-xs text-slate-400 transition-all duration-500 border-4 border-transparent shadow-lg";
+            genOutput.style.backgroundColor = '#334155'; // Slate 700
+            genOutput.innerText = "Noise";
+            genOutput.style.borderColor = 'transparent';
+            discStatus.style.opacity = '0';
+
+            if (val < 20) {
+                // Discriminator Dominates
+                feedback.innerHTML = "<strong class='text-rose-600 block mb-1'>Vanishing Gradients</strong> Discriminator is too good. It rejects everything instantly. Generator receives no useful gradient feedback and learns nothing.";
+                discStatus.innerText = "REJECT (100% Conf)";
+                discStatus.className = "absolute top-4 right-4 bg-rose-600 text-white text-xs px-2 py-1 rounded opacity-100 transition-opacity font-bold shadow-md";
+                feedback.className = "p-4 rounded-xl border-l-4 border-rose-500 bg-rose-50 text-sm text-rose-900 shadow-sm transition-all";
+            } else if (val > 80) {
+                // Generator Wins (Mode Collapse)
+                feedback.innerHTML = "<strong class='text-emerald-600 block mb-1'>Mode Collapse</strong> Discriminator is too weak. Generator outputs garbage that happens to fool the weak discriminator.";
+                genOutput.style.backgroundColor = '#dbeafe'; // Blue 100
+                genOutput.innerText = "Bad Image";
+                genOutput.style.borderColor = '#10b981'; // Emerald
+                discStatus.innerText = "REAL? (Foolish)";
+                discStatus.className = "absolute top-4 right-4 bg-emerald-600 text-white text-xs px-2 py-1 rounded opacity-100 transition-opacity font-bold shadow-md";
+                feedback.className = "p-4 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 text-sm text-emerald-900 shadow-sm transition-all";
+            } else {
+                // Balanced
+                feedback.innerHTML = "<strong class='text-indigo-600 block mb-1'>Nash Equilibrium (Ideal)</strong> Both networks improve. The Generator creates increasingly realistic images, and the Discriminator gets sharper at detecting flaws.";
+                genOutput.style.backgroundColor = '#e0e7ff'; // Indigo 100
+                genOutput.innerText = "Realistic Image";
+                feedback.className = "p-4 rounded-xl border-l-4 border-indigo-500 bg-indigo-50 text-sm text-indigo-900 shadow-sm transition-all";
+                setTimeout(() => {
+                    discStatus.innerText = "Hmm... Real?";
+                    discStatus.className = "absolute top-4 right-4 bg-yellow-500 text-white text-xs px-2 py-1 rounded opacity-100 transition-opacity font-bold shadow-md";
+                }, 200);
+            }
+        }
+        updateGame(50); // Init
+
+        // --- Vector Arithmetic Logic ---
+        function revealResult() {
+            const res = document.getElementById('arith-result');
+            res.innerText = "👩👓"; // Woman with glasses
+            res.classList.remove('bg-indigo-600', 'border-indigo-200', 'text-white');
+            res.classList.add('bg-emerald-100', 'border-emerald-400', 'text-4xl');
+        }
+
+        // --- Quiz Toggle ---
+        function toggleAnswer(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('animate-fade-in-down');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        // CSS Helper
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+          .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+          .animate-fade-in-down { animation: fadeInDown 0.3s ease-out; }
+          @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes fadeInDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>

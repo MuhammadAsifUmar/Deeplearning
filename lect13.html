@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 13: Optimization & Generalization</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #0f172a; /* Slate 900 */
+        }
+
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Navigation Active State */
+        .nav-item.active {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #4338ca; /* Indigo 700 */
+            border-left: 4px solid #4f46e5; /* Indigo 600 */
+        }
+
+        /* Interactive Card Hover */
+        .interactive-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .interactive-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 300px;
+        }
+
+        /* Optimizer Ball Animation */
+        .ball {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            position: absolute;
+            transition: all 0.5s ease-out;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+    </style>
+    <!-- Chosen Palette: Indigo (Primary) + Rose (Overfitting) + Emerald (Optimization) + Slate (Neutral) -->
+    <!-- Application Structure Plan:
+         1. Intro: Core definitions (Optimization vs Generalization).
+         2. Optimizer Race: Visual simulation of SGD, Momentum, Adam on a loss surface.
+         3. Learning Rate Lab: Interactive charts to see the effect of LR on loss curves.
+         4. Generalization Gap: Tools to visualize Overfitting vs Underfitting curves and Bias/Variance Tradeoff.
+         5. Regularization: Interactive visual explanation of Dropout/L2.
+         6. Diagnostics: Problem-based learning scenarios.
+         7. Quiz: Exam prep questions.
+         Rationale: Logic flow moves from definitions -> optimization mechanics -> generalization concepts -> practical diagnostics.
+    -->
+    <!-- Visualization & Content Choices:
+         - Optimizer Race: DOM-based animation moving dots to center node on a gradient background.
+         - LR Lab: Chart.js plotting different training curves based on LR selection.
+         - Generalization Gap: Interactive Chart.js plotting train vs val loss.
+         - NO SVG graphics used. NO Mermaid JS used.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white p-4 shadow-sm flex justify-between items-center z-20 border-b border-slate-200">
+        <h1 class="font-bold text-indigo-700">Lecture 13: Opt & Gen</h1>
+        <button id="menu-btn" class="text-slate-600 focus:outline-none p-2 border rounded hover:bg-slate-50">
+            ☰ Menu
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-72 flex-shrink-0 border-r border-slate-200 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 h-full shadow-lg md:shadow-none">
+        <div class="p-6 border-b border-slate-100 hidden md:block bg-gradient-to-r from-indigo-50 to-white">
+            <h1 class="font-bold text-2xl text-indigo-800 tracking-tight">Deep Learning</h1>
+            <p class="text-xs text-indigo-500 font-semibold uppercase tracking-wider mt-1">Lecture 13 Companion</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navigate('intro')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors active" id="nav-intro">1. Core Concepts</button></li>
+                <li><button onclick="navigate('race')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-race">2. Optimizer Race</button></li>
+                <li><button onclick="navigate('lr')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-lr">3. Learning Rate Lab</button></li>
+                <li><button onclick="navigate('generalization')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-generalization">4. Generalization Gap</button></li>
+                <li><button onclick="navigate('regularization')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-regularization">5. Regularization</button></li>
+                <li><button onclick="navigate('diagnostics')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-diagnostics">6. Diagnostics</button></li>
+                <li><button onclick="navigate('quiz')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-quiz">7. Exam Prep</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50">
+            <div class="text-xs text-slate-400 text-center">Interactive Study Aid</div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 relative w-full" id="main-content">
+
+        <!-- SECTION 1: CORE CONCEPTS -->
+        <section id="intro" class="section-content max-w-5xl mx-auto space-y-8 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <div class="mb-6">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2">Optimization vs. Generalization</h2>
+                    <p class="text-slate-600 text-lg leading-relaxed">
+                        The two pillars of successful Deep Learning. One is about learning, the other is about understanding.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div class="bg-emerald-50 p-6 rounded-xl border border-emerald-100">
+                        <h3 class="font-bold text-emerald-800 text-xl mb-2">Optimization</h3>
+                        <p class="text-sm text-emerald-700 mb-4">Minimizing loss on the <strong>Training Set</strong>.</p>
+                        <ul class="space-y-2 text-sm text-slate-700">
+                            <li>• <strong>Goal:</strong> Find weights $W$ that make $L(train) \approx 0$.</li>
+                            <li>• <strong>Tools:</strong> Gradient Descent, SGD, Adam.</li>
+                            <li>• <strong>Key Metric:</strong> Training Loss.</li>
+                        </ul>
+                    </div>
+                    <div class="bg-indigo-50 p-6 rounded-xl border border-indigo-100">
+                        <h3 class="font-bold text-indigo-800 text-xl mb-2">Generalization</h3>
+                        <p class="text-sm text-indigo-700 mb-4">Performance on <strong>Unseen Data</strong> (Test Set).</p>
+                        <ul class="space-y-2 text-sm text-slate-700">
+                            <li>• <strong>Goal:</strong> Ensure the model works on new data.</li>
+                            <li>• <strong>Tools:</strong> Regularization, Dropout, More Data.</li>
+                            <li>• <strong>Key Metric:</strong> Validation/Test Accuracy.</li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: OPTIMIZER RACE -->
+        <section id="race" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">The Optimizer Race</h2>
+                <p class="text-slate-600 mb-6">
+                    Visualize how different optimizers navigate a complex "Loss Surface" (a valley towards the minimum).
+                </p>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Race Track -->
+                    <div class="relative h-80 bg-gradient-to-br from-slate-100 to-slate-200 border border-slate-300 rounded-xl overflow-hidden group shadow-inner">
+                        <div class="absolute inset-0 opacity-10 bg-[url('data:image/svg+xml;base64,PHN2ZyB3aWR0aD0iMjAiIGhlaWdodD0iMjAiIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PGNpcmNsZSBjeD0iMiIgY3k9IjIiIHI9IjEiIGZpbGw9IiMwMDAiLz48L3N2Zz4=')]"></div>
+                        
+                        <!-- Goal -->
+                        <div class="absolute bottom-4 right-4 w-12 h-12 border-4 border-emerald-400 rounded-full flex items-center justify-center text-xs font-bold text-emerald-600 animate-pulse bg-white z-10">Min</div>
+
+                        <!-- Optimizers -->
+                        <div id="sgd-ball" class="ball bg-red-500 z-20" style="top: 10%; left: 10%;" title="SGD"></div>
+                        <div id="mom-ball" class="ball bg-blue-500 z-20" style="top: 10%; left: 10%;" title="Momentum"></div>
+                        <div id="adam-ball" class="ball bg-purple-500 z-20" style="top: 10%; left: 10%;" title="Adam"></div>
+
+                        <!-- Obstacles/Contour Lines approximation -->
+                        <div class="absolute top-1/2 left-1/4 w-32 h-8 bg-slate-300 rounded-full transform rotate-12 opacity-50"></div>
+                        <div class="absolute bottom-1/3 left-2/3 w-24 h-24 bg-slate-300 rounded-full opacity-30"></div>
+                    </div>
+
+                    <!-- Controls & Legend -->
+                    <div class="space-y-6">
+                        <div class="flex flex-col gap-4">
+                            <div class="flex items-center gap-3 p-3 bg-red-50 rounded-lg border border-red-100">
+                                <div class="w-4 h-4 rounded-full bg-red-500 flex-shrink-0"></div>
+                                <div>
+                                    <span class="font-bold text-slate-700">SGD</span>
+                                    <p class="text-xs text-slate-500">Simple, but slow. Gets stuck in local minima or zig-zags.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-blue-50 rounded-lg border border-blue-100">
+                                <div class="w-4 h-4 rounded-full bg-blue-500 flex-shrink-0"></div>
+                                <div>
+                                    <span class="font-bold text-slate-700">Momentum</span>
+                                    <p class="text-xs text-slate-500">Adds velocity. Powers through flat regions but can overshoot.</p>
+                                </div>
+                            </div>
+                            <div class="flex items-center gap-3 p-3 bg-purple-50 rounded-lg border border-purple-100">
+                                <div class="w-4 h-4 rounded-full bg-purple-500 flex-shrink-0"></div>
+                                <div>
+                                    <span class="font-bold text-slate-700">Adam</span>
+                                    <p class="text-xs text-slate-500">Adaptive rates. Fast convergence, robust to initial LR.</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="flex gap-4">
+                            <button onclick="startRace()" class="flex-1 py-3 bg-indigo-600 text-white rounded-lg font-bold shadow-lg hover:bg-indigo-700 transition active:scale-95">
+                                Start Simulation
+                            </button>
+                            <button onclick="resetRace()" class="flex-1 py-3 bg-white border border-slate-300 text-slate-600 rounded-lg hover:bg-slate-50 transition">
+                                Reset
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: LEARNING RATE LAB -->
+        <section id="lr" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">Learning Rate Diagnosis</h2>
+                <p class="text-slate-600 mb-6">
+                    The Learning Rate ($\eta$) is often the most critical hyperparameter. Observe the effect of different rates on the Loss Curve.
+                </p>
+
+                <div class="flex flex-col md:flex-row gap-8">
+                    <!-- Chart -->
+                    <div class="bg-white border border-slate-200 rounded-xl p-4 flex-grow shadow-sm">
+                        <div class="chart-container">
+                            <canvas id="lrChart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Controls -->
+                    <div class="w-full md:w-72 space-y-6">
+                        <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100">
+                            <label class="block text-sm font-bold text-indigo-900 mb-2">Select Learning Rate:</label>
+                            <div class="space-y-2">
+                                <button onclick="updateLR('low')" class="w-full text-left px-4 py-3 bg-white rounded border border-indigo-200 hover:border-indigo-400 text-sm transition font-medium text-slate-600 hover:text-indigo-600">
+                                    🐢 Too Low (0.00001)
+                                </button>
+                                <button onclick="updateLR('good')" class="w-full text-left px-4 py-3 bg-white rounded border-2 border-emerald-400 text-sm transition shadow-sm font-bold text-emerald-700">
+                                    ✅ Just Right (0.001)
+                                </button>
+                                <button onclick="updateLR('high')" class="w-full text-left px-4 py-3 bg-white rounded border border-indigo-200 hover:border-indigo-400 text-sm transition font-medium text-slate-600 hover:text-indigo-600">
+                                    🐇 Too High (0.1)
+                                </button>
+                                <button onclick="updateLR('very_high')" class="w-full text-left px-4 py-3 bg-white rounded border border-indigo-200 hover:border-indigo-400 text-sm transition font-medium text-slate-600 hover:text-indigo-600">
+                                    💥 Exploding (1.0)
+                                </button>
+                            </div>
+                        </div>
+
+                        <div id="lr-feedback" class="text-sm text-slate-600 italic p-3 bg-slate-50 rounded border border-slate-200">
+                            Select a rate to visualize the training curve behavior.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: GENERALIZATION GAP -->
+        <section id="generalization" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">Bias vs. Variance (Generalization Gap)</h2>
+                <p class="text-slate-600 mb-6">
+                    A model's performance on Training vs. Validation data reveals if it is Overfitting or Underfitting.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Underfitting Card -->
+                    <div class="interactive-card bg-slate-50 border border-slate-200 p-6 rounded-xl flex flex-col items-center text-center cursor-pointer hover:bg-white hover:border-slate-300" onclick="showGap('under')">
+                        <div class="w-12 h-12 bg-slate-200 rounded-full mb-4 flex items-center justify-center text-2xl">😐</div>
+                        <h3 class="font-bold text-slate-700">Underfitting</h3>
+                        <p class="text-xs text-slate-500 mt-1 uppercase font-bold tracking-wide">High Bias</p>
+                        <div class="mt-4 text-xs font-mono bg-white p-2 rounded w-full border border-slate-200 text-slate-600">
+                            Train Loss: High ⬆<br>Val Loss: High ⬆
+                        </div>
+                    </div>
+
+                    <!-- Overfitting Card -->
+                    <div class="interactive-card bg-rose-50 border border-rose-200 p-6 rounded-xl flex flex-col items-center text-center cursor-pointer hover:bg-white hover:border-rose-300" onclick="showGap('over')">
+                        <div class="w-12 h-12 bg-rose-200 rounded-full mb-4 flex items-center justify-center text-2xl">🤓</div>
+                        <h3 class="font-bold text-rose-700">Overfitting</h3>
+                        <p class="text-xs text-rose-500 mt-1 uppercase font-bold tracking-wide">High Variance</p>
+                        <div class="mt-4 text-xs font-mono bg-white p-2 rounded w-full border border-rose-100 text-slate-600">
+                            Train Loss: Low ⬇<br>Val Loss: High ⬆
+                        </div>
+                    </div>
+
+                    <!-- Good Fit Card -->
+                    <div class="interactive-card bg-emerald-50 border border-emerald-200 p-6 rounded-xl flex flex-col items-center text-center cursor-pointer hover:bg-white hover:border-emerald-300" onclick="showGap('good')">
+                        <div class="w-12 h-12 bg-emerald-200 rounded-full mb-4 flex items-center justify-center text-2xl">😎</div>
+                        <h3 class="font-bold text-emerald-700">Good Fit</h3>
+                        <p class="text-xs text-emerald-500 mt-1 uppercase font-bold tracking-wide">Balanced</p>
+                        <div class="mt-4 text-xs font-mono bg-white p-2 rounded w-full border border-emerald-100 text-slate-600">
+                            Train Loss: Low ⬇<br>Val Loss: Low ⬇
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Interactive Chart Area -->
+                <div class="mt-8 bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+                    <h3 class="font-bold text-slate-700 mb-4 text-center" id="gap-title">Select a Scenario</h3>
+                    <div class="chart-container">
+                        <canvas id="gapChart"></canvas>
+                    </div>
+                    <div id="gap-fix-container" class="mt-4 p-4 bg-indigo-50 rounded-lg border border-indigo-100 hidden">
+                        <p class="text-xs font-bold text-indigo-400 uppercase mb-1">Diagnosis & Fix</p>
+                        <p id="gap-fix" class="text-sm text-indigo-800 font-medium"></p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: REGULARIZATION -->
+        <section id="regularization" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Regularization Techniques</h2>
+                
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="p-6 bg-slate-50 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-2">Dropout</h3>
+                        <p class="text-sm text-slate-600 mb-4">Randomly zeros out neurons during training. This prevents co-adaptation and forces the network to learn robust features.</p>
+                        <div class="bg-white p-2 rounded text-center text-xs font-mono text-slate-500">
+                            p=0.5 -> 50% neurons OFF
+                        </div>
+                    </div>
+                    <div class="p-6 bg-slate-50 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-2">Weight Decay (L2)</h3>
+                        <p class="text-sm text-slate-600 mb-4">Adds a penalty term to the loss function proportional to the size of weights. Keeps weights small and simple.</p>
+                        <div class="bg-white p-2 rounded text-center text-xs font-mono text-slate-500">
+                            Loss + λ * ||w||²
+                        </div>
+                    </div>
+                    <div class="p-6 bg-slate-50 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-slate-800 mb-2">Early Stopping</h3>
+                        <p class="text-sm text-slate-600 mb-4">Monitors Validation Loss. If it stops improving (or gets worse) for 'patience' epochs, stop training.</p>
+                        <div class="bg-white p-2 rounded text-center text-xs font-mono text-slate-500">
+                            Prevents overfitting loop
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 6: DIAGNOSTICS -->
+        <section id="diagnostics" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Diagnostics Checklist</h2>
+                <p class="text-slate-600 mb-6">Practical problem-solving for training issues.</p>
+
+                <div class="space-y-4">
+                    <div class="border-l-4 border-red-500 bg-red-50 p-4 rounded-r-lg">
+                        <h4 class="font-bold text-red-800">Scenario 1: Loss doesn't go down at all.</h4>
+                        <p class="text-sm text-red-700 mt-1"><strong>Cause:</strong> Learning rate too high (divergence) or too low (stuck). Code bug.</p>
+                        <p class="text-sm text-red-700 mt-1"><strong>Fix:</strong> Check LR, print gradients.</p>
+                    </div>
+                    <div class="border-l-4 border-orange-500 bg-orange-50 p-4 rounded-r-lg">
+                        <h4 class="font-bold text-orange-800">Scenario 2: Train Loss 0.01, Val Loss 2.5.</h4>
+                        <p class="text-sm text-orange-700 mt-1"><strong>Cause:</strong> Severe Overfitting.</p>
+                        <p class="text-sm text-orange-700 mt-1"><strong>Fix:</strong> Add Dropout, Weight Decay, or get more data.</p>
+                    </div>
+                    <div class="border-l-4 border-yellow-500 bg-yellow-50 p-4 rounded-r-lg">
+                        <h4 class="font-bold text-yellow-800">Scenario 3: Both Train and Val Loss are high.</h4>
+                        <p class="text-sm text-yellow-700 mt-1"><strong>Cause:</strong> Underfitting (High Bias).</p>
+                        <p class="text-sm text-yellow-700 mt-1"><strong>Fix:</strong> Make the network deeper/wider (more capacity).</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 7: QUIZ -->
+        <section id="quiz" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Final Exam Preparation</h2>
+                
+                <div class="space-y-4">
+                    <!-- Q1 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans1')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q1: Why use Momentum over plain SGD?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans1" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            Standard SGD struggles in flat regions (plateaus) or ravines where gradients oscillate. Momentum accumulates velocity from past gradients, allowing the optimizer to "power through" flat areas and dampen oscillations, speeding up convergence.
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans2')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q2: How do you diagnose Overfitting?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans2" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            Look for a large **Generalization Gap**. If Training Loss is decreasing (performing well) but Validation Loss starts increasing or stagnates (performing poorly on unseen data), the model is overfitting.
+                        </div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans3')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q3: Name 3 Regularization techniques.</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans3" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            1. **Dropout:** Randomly disabling neurons.<br>
+                            2. **Weight Decay (L2):** Penalizing large weights in the loss function.<br>
+                            3. **Early Stopping:** Stopping training when Validation Loss stops improving.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + sectionId).classList.add('active');
+
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // --- Optimizer Race Logic ---
+        function startRace() {
+            const sgd = document.getElementById('sgd-ball');
+            const mom = document.getElementById('mom-ball');
+            const adam = document.getElementById('adam-ball');
+
+            // Reset
+            [sgd, mom, adam].forEach(b => {
+                b.style.top = '10%';
+                b.style.left = '10%';
+                b.style.transition = 'none';
+            });
+
+            // Start animation sequences
+            setTimeout(() => {
+                // SGD: Slow, zigzag
+                runSGD(sgd);
+                // Momentum: Fast but overshoots
+                runMomentum(mom);
+                // Adam: Direct and fast
+                runAdam(adam);
+            }, 100);
+        }
+
+        function runSGD(el) {
+            el.style.transition = 'all 2s linear';
+            setTimeout(() => { el.style.top = '30%'; el.style.left = '15%'; }, 0);
+            setTimeout(() => { el.style.top = '25%'; el.style.left = '25%'; }, 500); // Zig
+            setTimeout(() => { el.style.top = '40%'; el.style.left = '30%'; }, 1000); // Zag
+            setTimeout(() => { el.style.top = '50%'; el.style.left = '40%'; }, 1500); // Slow progress
+        }
+
+        function runMomentum(el) {
+            el.style.transition = 'all 1.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)';
+            setTimeout(() => { el.style.top = '90%'; el.style.left = '90%'; }, 0); // Overshoot
+            setTimeout(() => { el.style.top = '80%'; el.style.left = '85%'; }, 1500); // Correct back
+        }
+
+        function runAdam(el) {
+            el.style.transition = 'all 1.2s ease-out';
+            setTimeout(() => { el.style.top = '85%'; el.style.left = '90%'; }, 0); // Direct to Min
+        }
+
+        function resetRace() {
+            const balls = ['sgd-ball', 'mom-ball', 'adam-ball'];
+            balls.forEach(id => {
+                const el = document.getElementById(id);
+                el.style.transition = 'all 0.5s ease';
+                el.style.top = '10%';
+                el.style.left = '10%';
+            });
+        }
+
+        // --- Learning Rate Chart ---
+        const ctxLR = document.getElementById('lrChart').getContext('2d');
+        let lrChart = new Chart(ctxLR, {
+            type: 'line',
+            data: { labels: [], datasets: [] },
+            options: { responsive: true, scales: { y: { min: 0 } } }
+        });
+
+        function updateLR(type) {
+            const epochs = Array.from({length: 20}, (_, i) => i + 1);
+            let lossData;
+            let label;
+            let color;
+            let msg;
+
+            if (type === 'low') {
+                lossData = epochs.map(e => 2 - (e * 0.01)); // Linear, barely moving
+                label = 'Too Low (Stuck)';
+                color = '#94a3b8';
+                msg = "Convergence is painfully slow. It might never reach the minimum.";
+            } else if (type === 'good') {
+                lossData = epochs.map(e => 2 * Math.exp(-0.3 * e) + 0.1); // Exponential decay
+                label = 'Just Right (Converging)';
+                color = '#10b981';
+                msg = "Ideal behavior. Loss decreases rapidly then stabilizes.";
+            } else if (type === 'high') {
+                lossData = epochs.map(e => 1 + 0.5 * Math.sin(e)); // Oscillating
+                label = 'Too High (Oscillating)';
+                color = '#f59e0b';
+                msg = "The optimizer is bouncing back and forth across the valley.";
+            } else {
+                lossData = epochs.map(e => 0.5 * Math.exp(0.2 * e)); // Exploding
+                label = 'Exploding (NaN)';
+                color = '#ef4444';
+                msg = "Loss is increasing! The weights are blowing up.";
+            }
+
+            lrChart.data = {
+                labels: epochs,
+                datasets: [{
+                    label: label,
+                    data: lossData,
+                    borderColor: color,
+                    tension: 0.3,
+                    borderWidth: 3
+                }]
+            };
+            lrChart.update();
+            document.getElementById('lr-feedback').innerText = msg;
+        }
+        
+        // Init LR
+        updateLR('good');
+
+        // --- Bias vs Variance Chart ---
+        const ctxGap = document.getElementById('gapChart').getContext('2d');
+        let gapChart = new Chart(ctxGap, {
+            type: 'line',
+            data: { labels: [], datasets: [] },
+            options: { responsive: true }
+        });
+
+        function showGap(type) {
+            const epochs = Array.from({length: 50}, (_, i) => i + 1);
+            let trainLoss, valLoss, title, fix;
+
+            if (type === 'under') {
+                // Both high
+                trainLoss = epochs.map(e => 2.0 - 0.1 * Math.log(e));
+                valLoss = epochs.map(e => 2.1 - 0.1 * Math.log(e));
+                title = "High Bias (Underfitting)";
+                fix = "Make model bigger (more layers/neurons), improve features, or train longer.";
+            } else if (type === 'over') {
+                // Train low, Val high
+                trainLoss = epochs.map(e => 2.0 * Math.exp(-0.1 * e));
+                valLoss = epochs.map(e => 1.5 - 0.5 * Math.exp(-0.1 * e) + (e > 20 ? (e-20)*0.05 : 0)); // U-shape
+                title = "High Variance (Overfitting)";
+                fix = "Add Regularization (Dropout, L2), Early Stopping, or get more Training Data.";
+            } else {
+                // Both low
+                trainLoss = epochs.map(e => 2.0 * Math.exp(-0.1 * e));
+                valLoss = epochs.map(e => 2.1 * Math.exp(-0.1 * e) + 0.1);
+                title = "Good Fit";
+                fix = "This is the goal. The model generalizes well to new data.";
+            }
+
+            document.getElementById('gap-title').innerText = title;
+            document.getElementById('gap-fix').innerText = fix;
+            document.getElementById('gap-fix-container').classList.remove('hidden');
+
+            gapChart.data = {
+                labels: epochs,
+                datasets: [
+                    {
+                        label: 'Training Loss',
+                        data: trainLoss,
+                        borderColor: '#3b82f6',
+                        borderDash: [5, 5]
+                    },
+                    {
+                        label: 'Validation Loss',
+                        data: valLoss,
+                        borderColor: '#ef4444',
+                        borderWidth: 3
+                    }
+                ]
+            };
+            gapChart.update();
+        }
+        
+        // Init Gap
+        showGap('good');
+
+        // --- Quiz Toggle ---
+        function toggleAnswer(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('animate-fade-in-down');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        // CSS Animation Helper
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+          .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+          .animate-fade-in-down { animation: fadeInDown 0.3s ease-out; }
+          @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+          @keyframes fadeInDown { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>

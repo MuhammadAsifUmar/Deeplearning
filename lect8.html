@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sequence Models: Interactive Study Guide</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b; /* Slate 800 */
+        }
+
+        /* Custom Chart Container Styling */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 300px;
+            max-height: 400px;
+        }
+        
+        @media (min-width: 768px) {
+            .chart-container {
+                height: 350px;
+            }
+        }
+
+        /* Interactive Elements transitions */
+        .interactive-card {
+            transition: all 0.3s ease;
+        }
+        .interactive-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        .nav-item.active {
+            background-color: #e2e8f0;
+            color: #0f172a;
+            border-left: 4px solid #3b82f6;
+        }
+
+        /* Formula styling */
+        .math-term {
+            cursor: help;
+            border-bottom: 2px dotted #94a3b8;
+            transition: color 0.2s;
+        }
+        .math-term:hover {
+            color: #2563eb;
+            border-bottom-color: #2563eb;
+        }
+    </style>
+    <!-- Chosen Palette: Slate (Neutrals) + Blue (Primary) + Red/Green (Indicators) -->
+    <!-- Application Structure Plan: Dashboard layout with a sidebar (desktop) / topbar (mobile) navigation. 
+         Content is divided into 5 modules corresponding to the study guide sections. 
+         1. Foundations (RNNs) - Interactive Text Simulation
+         2. The Gradient Problem - Interactive Chart.js Visualization
+         3. Gated Solutions (LSTM/GRU) - Comparative Cards
+         4. Modern Architectures (TCN) - Visual Explainer
+         5. Exam Mode - Flashcard style Q&A 
+         This structure breaks complex theory into digestible, interactive chunks suitable for exam prep. -->
+    <!-- Visualization & Content Choices: 
+         - Gradient Problem: Line chart to physically show exponential growth/decay (Goal: Change/Compare).
+         - RNN Logic: Step-by-step text simulator (Goal: Inform/Process).
+         - Q&A: Accordion/Flashcards (Goal: Active Recall).
+         - NO SVG/Mermaid used. Layouts built with Grid/Flex. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Navigation Toggle -->
+    <div class="md:hidden bg-white p-4 shadow-sm flex justify-between items-center z-20">
+        <h1 class="font-bold text-lg text-slate-800">SeqModel Guide</h1>
+        <button id="menu-btn" class="text-slate-600 focus:outline-none p-2 border rounded">
+            ☰ Menu
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-64 flex-shrink-0 border-r border-slate-200 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 h-full">
+        <div class="p-6 border-b border-slate-100 hidden md:block">
+            <h1 class="font-bold text-xl text-slate-800 tracking-tight">Sequence Models</h1>
+            <p class="text-xs text-slate-500 mt-1">Final Exam Prep</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navigate('intro')" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 active" id="nav-intro">1. RNN Foundations</button></li>
+                <li><button onclick="navigate('gradients')" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900" id="nav-gradients">2. Gradient Problems</button></li>
+                <li><button onclick="navigate('gates')" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900" id="nav-gates">3. LSTM & GRU</button></li>
+                <li><button onclick="navigate('modern')" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900" id="nav-modern">4. Modern TCNs</button></li>
+                <li><button onclick="navigate('exam')" class="nav-item w-full text-left px-6 py-3 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900" id="nav-exam">5. Exam Questions</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-slate-100">
+            <div class="text-xs text-slate-400 text-center">Interactive Study Aid</div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 relative w-full" id="main-content">
+        
+        <!-- SECTION 1: RNN FOUNDATIONS -->
+        <section id="intro" class="section-content max-w-4xl mx-auto space-y-8">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Recurrent Neural Networks (RNNs)</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Standard networks process inputs independently. RNNs are designed for sequences where <strong>context matters</strong> (text, audio). They maintain a "Hidden State" (memory) that gets updated at every time step.
+                </p>
+
+                <div class="bg-blue-50 rounded-lg p-6 border border-blue-100 mb-6">
+                    <h3 class="font-semibold text-blue-800 mb-4">The Mathematical Core</h3>
+                    <div class="text-center text-lg md:text-2xl font-mono text-slate-700 bg-white p-4 rounded shadow-sm overflow-x-auto">
+                        h<sub>t</sub> = tanh(<span class="math-term relative group" data-tip="Shared Weight Matrix (History)">W<sub>h</sub></span> h<sub>t-1</sub> + <span class="math-term relative group" data-tip="Shared Weight Matrix (Input)">W<sub>x</sub></span> x<sub>t</sub> + b)
+                    </div>
+                    <p class="text-sm text-center text-slate-500 mt-2">Hover over terms to see definitions.</p>
+                    <div id="math-tooltip" class="h-6 text-center text-sm font-medium text-blue-600 mt-2 transition-opacity opacity-0">Definition placeholder</div>
+                </div>
+
+                <!-- Interactive Simulator -->
+                <div class="border border-slate-200 rounded-xl overflow-hidden bg-white">
+                    <div class="bg-slate-100 px-6 py-3 border-b border-slate-200 flex justify-between items-center">
+                        <span class="font-semibold text-slate-700">Simulation: Autocomplete Logic</span>
+                        <span class="text-xs text-slate-500 bg-white px-2 py-1 rounded border">Live Interaction</span>
+                    </div>
+                    <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-8">
+                        <div class="space-y-4">
+                            <label class="block text-sm font-medium text-slate-700">Input Sequence (Type word by word):</label>
+                            <div class="flex space-x-2">
+                                <input type="text" id="rnn-input" placeholder="e.g. The food was..." class="flex-1 border border-slate-300 rounded px-3 py-2 focus:ring-2 focus:ring-blue-500 focus:outline-none">
+                                <button onclick="processRNNStep()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 transition">Step</button>
+                            </div>
+                            <div class="text-xs text-slate-500">Each click simulates one time step (t).</div>
+                            <button onclick="resetRNN()" class="text-sm text-red-500 hover:text-red-700 underline">Reset Memory</button>
+                        </div>
+                        
+                        <div class="bg-slate-900 text-green-400 p-4 rounded font-mono text-sm shadow-inner min-h-[160px] flex flex-col justify-between">
+                            <div id="rnn-log">
+                                <span class="opacity-50">// System Ready</span><br>
+                                <span class="opacity-50">h_0 = [0.00, 0.00, 0.00]</span>
+                            </div>
+                            <div class="mt-2 pt-2 border-t border-slate-700 text-xs text-slate-400">
+                                Current Hidden State (Memory)
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: GRADIENT PROBLEMS -->
+        <section id="gradients" class="section-content max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">The Gradient Problem</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    Training RNNs uses <strong>Backpropagation Through Time (BPTT)</strong>. Since weights are shared, calculating gradients involves multiplying the same matrix $W$ repeatedly. This leads to exponential growth or decay.
+                </p>
+
+                <!-- Interactive Chart Section -->
+                <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
+                        <div>
+                            <h3 class="font-bold text-lg text-slate-800">Visualizing W<sup>k</sup></h3>
+                            <p class="text-sm text-slate-500">Adjust the eigenvalue to see the effect over time.</p>
+                        </div>
+                        <div class="flex items-center space-x-2 text-sm">
+                            <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> <span>Unstable</span>
+                            <span class="w-3 h-3 rounded-full bg-green-500 inline-block ml-2"></span> <span>Stable</span>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="md:col-span-2">
+                             <div class="chart-container bg-slate-50 rounded border border-slate-100">
+                                <canvas id="gradientChart"></canvas>
+                            </div>
+                        </div>
+                        <div class="space-y-6 bg-slate-50 p-4 rounded border border-slate-100">
+                            <div>
+                                <label class="block text-sm font-medium text-slate-700 mb-2">Weight Eigenvalue (λ): <span id="eigen-val" class="font-bold text-blue-600">1.00</span></label>
+                                <input type="range" id="eigen-slider" min="0.5" max="1.5" step="0.01" value="1.00" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-blue-600">
+                                <div class="flex justify-between text-xs text-slate-400 mt-1">
+                                    <span>0.5 (Vanishing)</span>
+                                    <span>1.5 (Exploding)</span>
+                                </div>
+                            </div>
+                            
+                            <div id="gradient-status" class="p-3 rounded text-sm font-semibold text-center bg-gray-200 text-gray-700 transition-colors">
+                                Neutral State
+                            </div>
+
+                            <div class="text-xs text-slate-500 leading-relaxed">
+                                <strong>Exam Tip:</strong> If λ < 1, gradients vanish (memory loss). If λ > 1, gradients explode (NaN errors).
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: GATED ARCHITECTURES -->
+        <section id="gates" class="section-content max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Gated Architectures: LSTM & GRU</h2>
+                <p class="text-slate-600 mb-8 leading-relaxed">
+                    To solve the vanishing gradient problem, these architectures introduce "Gates" that control information flow, allowing the network to explicitly choose what to remember or forget.
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <!-- LSTM Card -->
+                    <div class="interactive-card bg-white border border-slate-200 rounded-xl p-6 relative overflow-hidden group">
+                        <div class="absolute top-0 right-0 bg-blue-100 text-blue-700 text-xs font-bold px-2 py-1 rounded-bl">Powerful</div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-2">LSTM</h3>
+                        <p class="text-sm text-slate-500 mb-4">Long Short-Term Memory</p>
+                        
+                        <div class="space-y-3">
+                            <div class="flex items-center p-2 bg-slate-50 rounded hover:bg-blue-50 transition cursor-default">
+                                <span class="w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-bold mr-3">1</span>
+                                <div>
+                                    <span class="text-sm font-semibold block text-slate-700">Forget Gate</span>
+                                    <span class="text-xs text-slate-500">Deletes irrelevant info.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center p-2 bg-slate-50 rounded hover:bg-green-50 transition cursor-default">
+                                <span class="w-6 h-6 rounded-full bg-green-100 text-green-600 flex items-center justify-center text-xs font-bold mr-3">2</span>
+                                <div>
+                                    <span class="text-sm font-semibold block text-slate-700">Input Gate</span>
+                                    <span class="text-xs text-slate-500">Writes new significant info.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center p-2 bg-slate-50 rounded hover:bg-purple-50 transition cursor-default">
+                                <span class="w-6 h-6 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-xs font-bold mr-3">3</span>
+                                <div>
+                                    <span class="text-sm font-semibold block text-slate-700">Output Gate</span>
+                                    <span class="text-xs text-slate-500">Reveals info to next step.</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- GRU Card -->
+                    <div class="interactive-card bg-white border border-slate-200 rounded-xl p-6 relative overflow-hidden">
+                         <div class="absolute top-0 right-0 bg-green-100 text-green-700 text-xs font-bold px-2 py-1 rounded-bl">Efficient</div>
+                        <h3 class="text-xl font-bold text-slate-800 mb-2">GRU</h3>
+                        <p class="text-sm text-slate-500 mb-4">Gated Recurrent Unit</p>
+                        
+                         <div class="space-y-3">
+                            <div class="flex items-center p-2 bg-slate-50 rounded hover:bg-yellow-50 transition cursor-default">
+                                <span class="w-6 h-6 rounded-full bg-yellow-100 text-yellow-600 flex items-center justify-center text-xs font-bold mr-3">1</span>
+                                <div>
+                                    <span class="text-sm font-semibold block text-slate-700">Update Gate</span>
+                                    <span class="text-xs text-slate-500">Combines Input & Forget concepts.</span>
+                                </div>
+                            </div>
+                            <div class="flex items-center p-2 bg-slate-50 rounded hover:bg-orange-50 transition cursor-default">
+                                <span class="w-6 h-6 rounded-full bg-orange-100 text-orange-600 flex items-center justify-center text-xs font-bold mr-3">2</span>
+                                <div>
+                                    <span class="text-sm font-semibold block text-slate-700">Reset Gate</span>
+                                    <span class="text-xs text-slate-500">Decides how much past to ignore.</span>
+                                </div>
+                            </div>
+                            <div class="p-3 text-xs bg-slate-100 text-slate-600 rounded italic mt-4">
+                                "Faster to train due to fewer parameters."
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: MODERN ALTERNATIVES -->
+        <section id="modern" class="section-content max-w-4xl mx-auto space-y-8 hidden">
+             <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Autoregressive Models (WaveNet & TCN)</h2>
+                <p class="text-slate-600 mb-6 leading-relaxed">
+                    RNNs are sequential and slow. Modern approaches like <strong>Temporal Convolutional Networks (TCN)</strong> use convolutions to process history in parallel.
+                </p>
+
+                <div class="flex flex-col md:flex-row gap-6">
+                    <div class="flex-1 bg-slate-50 p-6 rounded-xl border border-slate-200">
+                        <h3 class="font-bold text-lg text-slate-800 mb-4">Why Switch?</h3>
+                        <ul class="space-y-3 text-sm text-slate-600">
+                            <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-2">✓</span>
+                                <span><strong>Parallel Training:</strong> Unlike RNNs, TCNs don't wait for step t-1 to process step t.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-2">✓</span>
+                                <span><strong>Longer Context:</strong> Using "Dilated Convolutions", they can see massive history.</span>
+                            </li>
+                            <li class="flex items-start">
+                                <span class="text-green-500 font-bold mr-2">✓</span>
+                                <span><strong>Stability:</strong> No exploding gradients from recurrent loops.</span>
+                            </li>
+                        </ul>
+                    </div>
+
+                    <div class="flex-1 bg-white p-6 rounded-xl border border-slate-200 flex flex-col items-center justify-center text-center">
+                        <h3 class="font-bold text-sm text-slate-500 uppercase tracking-wide mb-4">Dilated Convolution Concept</h3>
+                        <div class="space-y-2 w-full max-w-xs">
+                             <!-- Simple CSS Representation of Dilated Convolution -->
+                             <div class="flex justify-between w-full">
+                                <div class="w-16 h-4 bg-blue-500 rounded"></div>
+                                <div class="w-16 h-4 bg-blue-500 rounded"></div>
+                             </div>
+                             <div class="h-4 border-l-2 border-r-2 border-slate-300 w-full relative">
+                                 <span class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 text-xs bg-white px-1 text-slate-400">Skips</span>
+                             </div>
+                             <div class="flex justify-between w-full">
+                                <div class="w-8 h-4 bg-slate-300 rounded"></div>
+                                <div class="w-8 h-4 bg-slate-300 rounded"></div>
+                                <div class="w-8 h-4 bg-slate-300 rounded"></div>
+                                <div class="w-8 h-4 bg-slate-300 rounded"></div>
+                             </div>
+                             <p class="text-xs text-slate-500 mt-2">Layer 2 sees inputs far apart without processing everything in between.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: EXAM PREP -->
+        <section id="exam" class="section-content max-w-4xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-xl shadow-sm p-6 border border-slate-100">
+                <h2 class="text-2xl font-bold text-slate-800 mb-2">Final Exam Prep</h2>
+                <p class="text-slate-600 mb-6">Test your knowledge. Click on a question to reveal the answer.</p>
+
+                <div class="space-y-4" id="quiz-container">
+                    <!-- Q1 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <button class="w-full text-left p-4 bg-slate-50 hover:bg-slate-100 font-medium text-slate-800 flex justify-between items-center focus:outline-none" onclick="toggleAnswer(1)">
+                            <span>Q1: Why use `tanh` instead of `ReLU` in RNNs?</span>
+                            <span class="text-slate-400 transform transition-transform" id="icon-1">▼</span>
+                        </button>
+                        <div id="ans-1" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm">
+                            `tanh` outputs values between [-1, 1]. Since RNNs repeatedly multiply weights, values can grow rapidly. `tanh` keeps values bounded and centered at zero. `ReLU` (0 to infinity) can cause values to explode in a loop.
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <button class="w-full text-left p-4 bg-slate-50 hover:bg-slate-100 font-medium text-slate-800 flex justify-between items-center focus:outline-none" onclick="toggleAnswer(2)">
+                            <span>Q2: What is Truncated Backpropagation Through Time?</span>
+                            <span class="text-slate-400 transform transition-transform" id="icon-2">▼</span>
+                        </button>
+                        <div id="ans-2" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm">
+                            Instead of backpropagating through the entire sequence (computationally expensive), we break the sequence into smaller chunks (e.g., 50 steps) and stop backpropagation at the boundary of the chunk, saving memory.
+                        </div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <button class="w-full text-left p-4 bg-slate-50 hover:bg-slate-100 font-medium text-slate-800 flex justify-between items-center focus:outline-none" onclick="toggleAnswer(3)">
+                            <span>Q3: Condition for Exploding Gradients?</span>
+                            <span class="text-slate-400 transform transition-transform" id="icon-3">▼</span>
+                        </button>
+                        <div id="ans-3" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm">
+                            If the largest absolute eigenvalue (spectral radius) of the weight matrix W > 1. This causes the gradient term W^k to grow exponentially during backpropagation.
+                        </div>
+                    </div>
+
+                    <!-- Q4 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden">
+                        <button class="w-full text-left p-4 bg-slate-50 hover:bg-slate-100 font-medium text-slate-800 flex justify-between items-center focus:outline-none" onclick="toggleAnswer(4)">
+                            <span>Q4: Architecture choice for Music Generation?</span>
+                            <span class="text-slate-400 transform transition-transform" id="icon-4">▼</span>
+                        </button>
+                        <div id="ans-4" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm">
+                            <strong>WaveNet or TCN.</strong> Audio requires handling extremely long sequences (high sampling rate). RNNs are too slow (sequential) and struggle with such long dependencies. TCNs allow parallel training and handle long contexts via dilation.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            // Show target section
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            // Update Sidebar Active State
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + sectionId).classList.add('active');
+
+            // Close sidebar on mobile if open
+            const sidebar = document.getElementById('sidebar');
+            if(window.innerWidth < 768) {
+                sidebar.classList.add('-translate-x-full');
+            }
+        }
+
+        // Mobile Menu Toggle
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // --- Math Tooltip Logic ---
+        document.querySelectorAll('.math-term').forEach(item => {
+            item.addEventListener('mouseenter', event => {
+                const tooltip = document.getElementById('math-tooltip');
+                tooltip.textContent = event.target.getAttribute('data-tip');
+                tooltip.classList.remove('opacity-0');
+            });
+            item.addEventListener('mouseleave', () => {
+                document.getElementById('math-tooltip').classList.add('opacity-0');
+            });
+        });
+
+        // --- RNN Simulation Logic ---
+        let hiddenState = [0, 0, 0];
+        
+        function processRNNStep() {
+            const inputField = document.getElementById('rnn-input');
+            const text = inputField.value.trim();
+            if (!text) return;
+            
+            const words = text.split(' ');
+            const currentWord = words[words.length-1]; // Simulate processing last typed word
+            
+            // Mock hidden state update (random fluctuation)
+            hiddenState = hiddenState.map(val => Math.tanh(val + (Math.random() - 0.5)).toFixed(2));
+            
+            const log = document.getElementById('rnn-log');
+            const newEntry = document.createElement('div');
+            newEntry.className = 'mt-1';
+            newEntry.innerHTML = `<span class="text-blue-400">Input:</span> "${currentWord}" &rarr; <span class="text-green-400">h<sub>t</sub>:</span> [${hiddenState.join(', ')}]`;
+            
+            log.appendChild(newEntry);
+            log.scrollTop = log.scrollHeight; // Auto scroll
+        }
+
+        function resetRNN() {
+            hiddenState = [0, 0, 0];
+            document.getElementById('rnn-log').innerHTML = '<span class="opacity-50">// Memory Cleared</span><br><span class="opacity-50">h_0 = [0.00, 0.00, 0.00]</span>';
+            document.getElementById('rnn-input').value = '';
+        }
+
+        // --- Chart.js Logic (Gradient Problem) ---
+        let gradientChart;
+
+        function initChart() {
+            const ctx = document.getElementById('gradientChart').getContext('2d');
+            
+            gradientChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 20}, (_, i) => i + 1),
+                    datasets: [{
+                        label: 'Gradient Magnitude (W^k)',
+                        data: [],
+                        borderColor: '#2563eb',
+                        backgroundColor: 'rgba(37, 99, 235, 0.1)',
+                        borderWidth: 2,
+                        fill: true,
+                        tension: 0.4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: true },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return 'Magnitude: ' + context.raw.toFixed(4);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            title: { display: true, text: 'Gradient Magnitude' }
+                        },
+                        x: {
+                            title: { display: true, text: 'Time Steps (k)' }
+                        }
+                    }
+                }
+            });
+            updateChart(1.0);
+        }
+
+        function updateChart(eigenvalue) {
+            const steps = 20;
+            const data = [];
+            
+            for (let i = 1; i <= steps; i++) {
+                // Formula: W^k approx lambda^k
+                data.push(Math.pow(eigenvalue, i));
+            }
+
+            gradientChart.data.datasets[0].data = data;
+            
+            // Dynamic Coloring
+            const statusDiv = document.getElementById('gradient-status');
+            if (eigenvalue > 1.05) {
+                gradientChart.data.datasets[0].borderColor = '#ef4444'; // Red
+                gradientChart.data.datasets[0].backgroundColor = 'rgba(239, 68, 68, 0.1)';
+                statusDiv.textContent = "EXPLODING GRADIENT! (Unstable)";
+                statusDiv.className = "p-3 rounded text-sm font-semibold text-center bg-red-100 text-red-700 transition-colors";
+            } else if (eigenvalue < 0.95) {
+                gradientChart.data.datasets[0].borderColor = '#f59e0b'; // Amber/Orange
+                gradientChart.data.datasets[0].backgroundColor = 'rgba(245, 158, 11, 0.1)';
+                statusDiv.textContent = "VANISHING GRADIENT (Memory Loss)";
+                statusDiv.className = "p-3 rounded text-sm font-semibold text-center bg-orange-100 text-orange-700 transition-colors";
+            } else {
+                gradientChart.data.datasets[0].borderColor = '#22c55e'; // Green
+                gradientChart.data.datasets[0].backgroundColor = 'rgba(34, 197, 94, 0.1)';
+                statusDiv.textContent = "Stable Learning";
+                statusDiv.className = "p-3 rounded text-sm font-semibold text-center bg-green-100 text-green-700 transition-colors";
+            }
+            
+            gradientChart.update();
+        }
+
+        // Slider Event Listener
+        const slider = document.getElementById('eigen-slider');
+        const display = document.getElementById('eigen-val');
+        
+        slider.addEventListener('input', (e) => {
+            const val = parseFloat(e.target.value);
+            display.textContent = val.toFixed(2);
+            updateChart(val);
+        });
+
+        // Initialize Chart on Load
+        document.addEventListener('DOMContentLoaded', initChart);
+
+        // --- Exam Toggle Logic ---
+        function toggleAnswer(id) {
+            const ans = document.getElementById(`ans-${id}`);
+            const icon = document.getElementById(`icon-${id}`);
+            
+            if (ans.classList.contains('hidden')) {
+                ans.classList.remove('hidden');
+                icon.style.transform = 'rotate(180deg)';
+            } else {
+                ans.classList.add('hidden');
+                icon.style.transform = 'rotate(0deg)';
+            }
+        }
+
+    </script>
+</body>
+</html>

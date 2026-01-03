@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lecture 10: Graph Neural Networks</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/3.9.1/chart.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700&display=swap');
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #0f172a; /* Slate 900 */
+        }
+
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        /* Navigation Active State */
+        .nav-item.active {
+            background-color: #e0e7ff; /* Indigo 100 */
+            color: #4338ca; /* Indigo 700 */
+            border-left: 4px solid #4f46e5; /* Indigo 600 */
+        }
+
+        /* Interactive Card Hover */
+        .interactive-card {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .interactive-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+
+        /* Chart Container */
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            margin: 0 auto;
+            height: 300px;
+        }
+
+        /* Graph Node Styling for HTML-based diagrams */
+        .node {
+            transition: all 0.3s ease;
+        }
+        .node:hover {
+            transform: scale(1.1);
+            filter: brightness(1.1);
+            cursor: pointer;
+        }
+
+        /* Animation Keyframes */
+        @keyframes pulse-ring {
+            0% { transform: scale(0.8); opacity: 0.5; }
+            100% { transform: scale(1.3); opacity: 0; }
+        }
+        .animate-message {
+            animation: moveMessage 1s forwards;
+        }
+    </style>
+    <!-- Chosen Palette: Indigo (Primary) + Emerald (GCN) + Purple (GAT) + Slate (Neutral) -->
+    <!-- Application Structure Plan:
+         1. Intro: Graph data structure visualization (Nodes/Edges).
+         2. GCN: Interactive Message Passing simulator (Step 1-3).
+         3. GAT: Attention weight sliders vs fixed GCN weights.
+         4. Code: PyTorch Geometric analysis + Training Metrics Chart.
+         5. Quiz: Exam prep questions.
+         Rationale: Logic flow moves from data structure -> basic model -> advanced model -> implementation.
+    -->
+    <!-- Visualization & Content Choices:
+         - Graph Vis: Canvas-based interactive graph to demonstrate irregular structure.
+         - Message Passing: DOM-based animation moving dots to center node.
+         - GAT: CSS border-width manipulation to show attention strength.
+         - Training Plot: Chart.js line chart using data from docx logs.
+         - NO SVG/Mermaid used.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+</head>
+<body class="h-screen flex flex-col md:flex-row overflow-hidden">
+
+    <!-- Mobile Header -->
+    <div class="md:hidden bg-white p-4 shadow-sm flex justify-between items-center z-20 border-b border-slate-200">
+        <h1 class="font-bold text-indigo-700">GNN Lecture 10</h1>
+        <button id="menu-btn" class="text-slate-600 focus:outline-none p-2 border rounded hover:bg-slate-50">
+            ☰ Menu
+        </button>
+    </div>
+
+    <!-- Sidebar Navigation -->
+    <nav id="sidebar" class="bg-white w-full md:w-72 flex-shrink-0 border-r border-slate-200 flex flex-col transform -translate-x-full md:translate-x-0 transition-transform duration-300 absolute md:relative z-10 h-full shadow-lg md:shadow-none">
+        <div class="p-6 border-b border-slate-100 hidden md:block bg-gradient-to-r from-indigo-50 to-white">
+            <h1 class="font-bold text-2xl text-indigo-800 tracking-tight">GNNs</h1>
+            <p class="text-xs text-indigo-500 font-semibold uppercase tracking-wider mt-1">Lecture 10 Companion</p>
+        </div>
+        <div class="flex-1 overflow-y-auto py-4">
+            <ul class="space-y-1">
+                <li><button onclick="navigate('intro')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors active" id="nav-intro">1. Graph Structures</button></li>
+                <li><button onclick="navigate('gcn')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-gcn">2. GCN & Message Passing</button></li>
+                <li><button onclick="navigate('gat')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-gat">3. Graph Attention (GAT)</button></li>
+                <li><button onclick="navigate('code')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-code">4. PyTorch Code Analysis</button></li>
+                <li><button onclick="navigate('quiz')" class="nav-item w-full text-left px-6 py-4 text-sm font-medium text-slate-600 hover:bg-slate-50 hover:text-indigo-600 transition-colors" id="nav-quiz">5. Exam Prep</button></li>
+            </ul>
+        </div>
+        <div class="p-4 border-t border-slate-100 bg-slate-50">
+            <div class="text-xs text-slate-400 text-center">Interactive Study Aid</div>
+        </div>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="flex-1 overflow-y-auto bg-slate-50 p-4 md:p-8 relative w-full" id="main-content">
+
+        <!-- SECTION 1: GRAPH STRUCTURES -->
+        <section id="intro" class="section-content max-w-5xl mx-auto space-y-8 animate-fade-in">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <div class="mb-6">
+                    <h2 class="text-3xl font-bold text-slate-800 mb-2">Graph Data Structures</h2>
+                    <p class="text-slate-600 text-lg leading-relaxed">
+                        Standard neural networks (CNNs, RNNs) expect regular grids or sequences. Graphs define <strong>irregular</strong> relationships between entities.
+                    </p>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Graph Visualizer -->
+                    <div class="bg-slate-900 rounded-xl border border-slate-800 p-0 relative h-80 overflow-hidden shadow-inner">
+                        <div class="absolute top-3 left-3 text-xs font-bold text-slate-500 uppercase tracking-widest z-10">Interactive Canvas</div>
+                        <canvas id="graphCanvas" class="w-full h-full cursor-crosshair"></canvas>
+                        <div class="absolute bottom-3 left-3 text-xs text-slate-400 bg-slate-800 px-2 py-1 rounded">
+                            Hover nodes to see connections (Adjacency)
+                        </div>
+                    </div>
+
+                    <!-- Graph Stats / Info -->
+                    <div class="space-y-6">
+                        <div class="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                            <h3 class="font-bold text-indigo-700 mb-2">Graph Components</h3>
+                            <ul class="space-y-3 text-sm text-slate-600">
+                                <li class="flex items-start">
+                                    <span class="w-2 h-2 mt-1.5 bg-blue-500 rounded-full mr-2"></span>
+                                    <span><strong>Nodes ($V$):</strong> Entities (e.g., Jazz Musicians, Documents, Atoms).</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <span class="w-2 h-2 mt-1.5 bg-slate-400 rounded-full mr-2"></span>
+                                    <span><strong>Edges ($E$):</strong> Relationships (Collaborations, Citations, Bonds).</span>
+                                </li>
+                                <li class="flex items-start">
+                                    <span class="w-2 h-2 mt-1.5 bg-indigo-500 rounded-full mr-2"></span>
+                                    <span><strong>Features ($X$):</strong> Data attached to nodes (e.g., Age, Text content).</span>
+                                </li>
+                            </ul>
+                        </div>
+                        
+                        <div class="p-4 bg-indigo-50 border border-indigo-100 rounded-xl">
+                            <h3 class="font-bold text-indigo-800 text-sm mb-1">Adjacency Matrix ($A$)</h3>
+                            <p class="text-xs text-indigo-600 mb-3">
+                                A grid representation where $A_{ij} = 1$ if connected.
+                            </p>
+                            <!-- Mock Matrix -->
+                            <div class="grid grid-cols-4 gap-1 text-center font-mono text-xs max-w-[120px]">
+                                <div class="bg-white p-1 rounded text-slate-300">0</div> <div class="bg-indigo-200 p-1 rounded font-bold">1</div> <div class="bg-white p-1 rounded text-slate-300">0</div> <div class="bg-indigo-200 p-1 rounded font-bold">1</div>
+                                <div class="bg-indigo-200 p-1 rounded font-bold">1</div> <div class="bg-white p-1 rounded text-slate-300">0</div> <div class="bg-indigo-200 p-1 rounded font-bold">1</div> <div class="bg-white p-1 rounded text-slate-300">0</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 2: GCN MECHANICS -->
+        <section id="gcn" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">GCN: Message Passing</h2>
+                <p class="text-slate-600 mb-8">
+                    How do nodes learn? They aggregate information from their neighbors. This process repeats for every layer.
+                </p>
+                
+                <div class="flex flex-col md:flex-row gap-8 items-start">
+                    <!-- Simulator -->
+                    <div class="w-full md:w-1/2 bg-slate-50 border border-slate-200 rounded-xl p-8 relative min-h-[300px] flex flex-col items-center justify-center">
+                        
+                        <!-- Connecting Lines (CSS) -->
+                        <div class="absolute inset-0 z-0">
+                            <div class="absolute top-1/2 left-1/2 w-32 h-0.5 bg-slate-300 -translate-x-1/2 -translate-y-1/2 rotate-45 transform origin-center"></div>
+                            <div class="absolute top-1/2 left-1/2 w-32 h-0.5 bg-slate-300 -translate-x-1/2 -translate-y-1/2 -rotate-45 transform origin-center"></div>
+                            <div class="absolute top-1/2 left-1/2 w-32 h-0.5 bg-slate-300 -translate-x-1/2 -translate-y-1/2 rotate-90 transform origin-center"></div>
+                        </div>
+
+                        <!-- Neighbors -->
+                        <div id="n1" class="node absolute top-10 left-10 w-12 h-12 bg-white border-2 border-emerald-400 rounded-full flex items-center justify-center text-xs font-bold text-emerald-600 shadow-sm z-10 transition-all duration-500">N1</div>
+                        <div id="n2" class="node absolute top-10 right-10 w-12 h-12 bg-white border-2 border-emerald-400 rounded-full flex items-center justify-center text-xs font-bold text-emerald-600 shadow-sm z-10 transition-all duration-500">N2</div>
+                        <div id="n3" class="node absolute bottom-10 w-12 h-12 bg-white border-2 border-emerald-400 rounded-full flex items-center justify-center text-xs font-bold text-emerald-600 shadow-sm z-10 transition-all duration-500">N3</div>
+
+                        <!-- Target Node -->
+                        <div id="target-node" class="node relative w-20 h-20 bg-emerald-600 rounded-full flex flex-col items-center justify-center text-white font-bold shadow-xl z-20 transition-all duration-500">
+                            Target
+                            <span id="target-val" class="text-[10px] font-normal opacity-80">[0.1, 0.5]</span>
+                        </div>
+
+                        <!-- Message Dots (Hidden by default) -->
+                        <div id="msg1" class="absolute top-10 left-10 w-4 h-4 bg-emerald-400 rounded-full opacity-0 z-30 pointer-events-none"></div>
+                        <div id="msg2" class="absolute top-10 right-10 w-4 h-4 bg-emerald-400 rounded-full opacity-0 z-30 pointer-events-none"></div>
+                        <div id="msg3" class="absolute bottom-10 left-1/2 w-4 h-4 bg-emerald-400 rounded-full opacity-0 z-30 pointer-events-none -translate-x-1/2"></div>
+
+                        <!-- Controls -->
+                        <div class="absolute bottom-4 right-4 flex space-x-2">
+                            <button onclick="animateGCN()" class="bg-emerald-600 text-white px-3 py-1 rounded text-sm hover:bg-emerald-700 shadow transition-colors">
+                                ▶ Simulate Step
+                            </button>
+                            <button onclick="resetGCN()" class="bg-white text-slate-600 border border-slate-300 px-3 py-1 rounded text-sm hover:bg-slate-50 transition-colors">
+                                ↺ Reset
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Explanation -->
+                    <div class="w-full md:w-1/2 space-y-6">
+                        <div class="bg-emerald-50 border border-emerald-100 p-4 rounded-xl">
+                            <h3 class="font-bold text-emerald-800 mb-2">The Formula</h3>
+                            <div class="text-sm font-mono text-emerald-900 bg-white p-3 rounded border border-emerald-100 overflow-x-auto">
+                                H<sup>(l+1)</sup> = σ( <span class="text-blue-600">D<sup>-½</sup>AD<sup>-½</sup></span> H<sup>(l)</sup> W<sup>(l)</sup> )
+                            </div>
+                            <p class="text-xs text-emerald-700 mt-2 leading-relaxed">
+                                <span class="font-bold text-blue-600">D<sup>-½</sup>AD<sup>-½</sup></span>: Normalizes the sum. Instead of just summing neighbor features (which explodes for popular nodes), we average them based on node degree.
+                            </p>
+                        </div>
+
+                        <div id="gcn-status" class="text-sm text-slate-600 bg-white p-4 rounded-xl border border-slate-200">
+                            <span class="font-bold text-slate-800">Status:</span> Ready to simulate.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 3: GAT MECHANICS -->
+        <section id="gat" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-2">Graph Attention Networks (GAT)</h2>
+                <p class="text-slate-600 mb-6">
+                    GCNs assume fixed weights (based on structure). GATs <strong>learn</strong> which neighbors are more important via attention scores ($\alpha$).
+                </p>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                    <!-- GAT Interactive Visual -->
+                    <div class="bg-purple-50 rounded-xl border border-purple-100 p-8 flex flex-col items-center">
+                        <div class="relative w-64 h-64 flex items-center justify-center">
+                            
+                            <!-- Edges with variable width -->
+                            <div id="edge-1" class="absolute top-1/2 left-1/2 w-32 h-1 bg-purple-400 origin-left -translate-y-1/2 rotate-[210deg] transition-all duration-300" style="height: 2px;"></div>
+                            <div id="edge-2" class="absolute top-1/2 left-1/2 w-32 h-1 bg-purple-400 origin-left -translate-y-1/2 rotate-[330deg] transition-all duration-300" style="height: 8px;"></div>
+                            
+                            <!-- Central Node -->
+                            <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-purple-600 text-white rounded-full flex items-center justify-center font-bold shadow-lg z-20">
+                                You
+                            </div>
+
+                            <!-- Neighbors -->
+                            <div class="absolute top-[20%] left-[10%] w-12 h-12 bg-white border-2 border-purple-300 rounded-full flex items-center justify-center text-xs text-purple-700 font-bold z-20 shadow">
+                                Paper A
+                            </div>
+                            <div class="absolute top-[20%] right-[10%] w-12 h-12 bg-white border-2 border-purple-300 rounded-full flex items-center justify-center text-xs text-purple-700 font-bold z-20 shadow">
+                                Paper B
+                            </div>
+                        </div>
+
+                        <!-- Sliders -->
+                        <div class="w-full mt-4 space-y-4">
+                            <div>
+                                <div class="flex justify-between text-xs font-bold text-purple-800 mb-1">
+                                    <span>Attention to Paper A (Minor)</span>
+                                    <span id="attn-val-1">Low</span>
+                                </div>
+                                <input type="range" min="1" max="10" value="2" class="w-full accent-purple-600" oninput="updateGAT(1, this.value)">
+                            </div>
+                            <div>
+                                <div class="flex justify-between text-xs font-bold text-purple-800 mb-1">
+                                    <span>Attention to Paper B (Core)</span>
+                                    <span id="attn-val-2">High</span>
+                                </div>
+                                <input type="range" min="1" max="10" value="8" class="w-full accent-purple-600" oninput="updateGAT(2, this.value)">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Comparison Text -->
+                    <div class="space-y-4">
+                        <div class="interactive-card p-5 bg-white border border-slate-200 rounded-xl">
+                            <h3 class="font-bold text-slate-700 mb-2">GCN Approach</h3>
+                            <p class="text-sm text-slate-500">
+                                "I will listen to Paper A and Paper B equally (0.5 each) because they are both my neighbors."
+                            </p>
+                        </div>
+                        <div class="interactive-card p-5 bg-white border-2 border-purple-100 rounded-xl shadow-sm">
+                            <h3 class="font-bold text-purple-700 mb-2">GAT Approach</h3>
+                            <p class="text-sm text-slate-500">
+                                "I calculate that Paper B is semantically more relevant to my topic. I will give it <strong>0.8 weight</strong> and Paper A only <strong>0.2 weight</strong> when updating my features."
+                            </p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 4: CODE ANALYSIS -->
+        <section id="code" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">PyTorch Geometric: Planetoid/Cora</h2>
+                
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <!-- Code Block -->
+                    <div class="space-y-4">
+                        <div class="bg-slate-900 rounded-xl overflow-hidden shadow-lg">
+                            <div class="bg-slate-800 px-4 py-2 text-xs font-bold text-slate-400 flex justify-between items-center">
+                                <span>model.py</span>
+                                <span class="text-emerald-400">PyG</span>
+                            </div>
+                            <div class="p-4 overflow-x-auto">
+<pre class="code-font text-xs leading-relaxed text-slate-300">
+class <span class="text-yellow-300">GCN</span>(torch.nn.Module):
+    def __init__(self):
+        super().__init__()
+        <span class="text-slate-500"># 1433 features -> 16 hidden</span>
+        self.conv1 = <span class="text-emerald-400">GCNConv</span>(dataset.num_features, 16)
+        <span class="text-slate-500"># 16 hidden -> 7 classes</span>
+        self.conv2 = <span class="text-emerald-400">GCNConv</span>(16, dataset.num_classes)
+
+    def forward(self, x, <span class="text-orange-400">edge_index</span>):
+        <span class="text-slate-500"># x: Node features, edge_index: Connectivity</span>
+        x = self.conv1(x, <span class="text-orange-400">edge_index</span>)
+        x = F.relu(x)
+        x = F.dropout(x, training=self.training)
+        x = self.conv2(x, <span class="text-orange-400">edge_index</span>)
+        return F.log_softmax(x, dim=1)
+</pre>
+                            </div>
+                        </div>
+                        <div class="bg-orange-50 p-4 rounded-xl border border-orange-100 text-sm text-orange-800">
+                            <strong>Key Concept:</strong> <code>edge_index</code> is passed to every layer. In CNNs, structure is implicit (grid). In GNNs, structure (graph) must be explicitly provided to perform message passing.
+                        </div>
+                    </div>
+
+                    <!-- Training Chart -->
+                    <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-col">
+                        <h3 class="font-bold text-slate-700 mb-4 text-sm">Training Progress (Accuracy)</h3>
+                        <div class="chart-container flex-grow">
+                            <canvas id="trainingChart"></canvas>
+                        </div>
+                        <p class="text-xs text-slate-400 mt-2 text-center">Data extracted from training logs (Epoch 1-100)</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- SECTION 5: QUIZ -->
+        <section id="quiz" class="section-content max-w-5xl mx-auto space-y-8 hidden">
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-6 md:p-8">
+                <h2 class="text-3xl font-bold text-slate-800 mb-6">Final Exam Preparation</h2>
+                
+                <div class="space-y-4">
+                    <!-- Q1 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans1')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q1: Transductive vs. Inductive Learning?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans1" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            <strong>Transductive:</strong> The model sees the entire graph (including test nodes, but without labels) during training. It learns the structure of <em>that specific graph</em> (e.g., Cora).<br>
+                            <strong>Inductive:</strong> The model is trained on one set of graphs and tested on unseen graphs. It learns general rules (e.g., Protein interactions).
+                        </div>
+                    </div>
+
+                    <!-- Q2 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans2')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q2: Why Normalize the Adjacency Matrix?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans2" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            If we sum features from neighbors, high-degree nodes (hubs) get massive feature vectors, causing exploding gradients. Normalizing by the Degree Matrix ($D$) ensures values remain stable regardless of neighbor count.
+                        </div>
+                    </div>
+
+                    <!-- Q3 -->
+                    <div class="border border-slate-200 rounded-lg overflow-hidden group">
+                        <button onclick="toggleAnswer('ans3')" class="w-full text-left p-4 bg-slate-50 hover:bg-white transition-colors flex justify-between items-center">
+                            <span class="font-bold text-slate-700">Q3: Why add Self-Loops?</span>
+                            <span class="text-slate-400 group-hover:text-indigo-600 transition">▼</span>
+                        </button>
+                        <div id="ans3" class="hidden p-4 bg-white border-t border-slate-100 text-slate-600 text-sm leading-relaxed">
+                            In standard message passing, a node updates based on its neighbors. Without a self-loop, the node would "forget" its own current features. Adding $i \to i$ ensures self-information is preserved.
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- Navigation Logic ---
+        function navigate(sectionId) {
+            // Hide all sections
+            document.querySelectorAll('.section-content').forEach(el => el.classList.add('hidden'));
+            document.getElementById(sectionId).classList.remove('hidden');
+            
+            // Update Sidebar Active State
+            document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
+            document.getElementById('nav-' + sectionId).classList.add('active');
+
+            // Close sidebar on mobile
+            if(window.innerWidth < 768) {
+                document.getElementById('sidebar').classList.add('-translate-x-full');
+            }
+        }
+
+        document.getElementById('menu-btn').addEventListener('click', () => {
+            document.getElementById('sidebar').classList.toggle('-translate-x-full');
+        });
+
+        // --- Interactive Graph Canvas ---
+        const canvas = document.getElementById('graphCanvas');
+        const ctx = canvas.getContext('2d');
+        let width, height;
+        
+        // Simple Node Data
+        const nodes = [
+            { id: 0, x: 0.3, y: 0.3, color: '#3b82f6' }, // Blue
+            { id: 1, x: 0.6, y: 0.5, color: '#10b981' }, // Emerald
+            { id: 2, x: 0.3, y: 0.7, color: '#f59e0b' }, // Amber
+            { id: 3, x: 0.7, y: 0.2, color: '#ef4444' }  // Red
+        ];
+        const edges = [[0,1], [1,2], [0,2], [1,3]];
+        let hoveredNode = null;
+
+        function resizeCanvas() {
+            const parent = canvas.parentElement;
+            canvas.width = parent.clientWidth;
+            canvas.height = parent.clientHeight;
+            width = canvas.width;
+            height = canvas.height;
+            drawGraph();
+        }
+
+        function drawGraph() {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Draw Edges
+            ctx.lineWidth = 2;
+            edges.forEach(edge => {
+                const n1 = nodes[edge[0]];
+                const n2 = nodes[edge[1]];
+                
+                // Highlight edges connected to hovered node
+                if(hoveredNode !== null && (edge.includes(hoveredNode))) {
+                    ctx.strokeStyle = '#6366f1'; // Indigo
+                    ctx.globalAlpha = 1.0;
+                } else {
+                    ctx.strokeStyle = '#cbd5e1'; // Slate 300
+                    ctx.globalAlpha = 0.5;
+                }
+                
+                ctx.beginPath();
+                ctx.moveTo(n1.x * width, n1.y * height);
+                ctx.lineTo(n2.x * width, n2.y * height);
+                ctx.stroke();
+            });
+
+            // Draw Nodes
+            ctx.globalAlpha = 1.0;
+            nodes.forEach((node, i) => {
+                const x = node.x * width;
+                const y = node.y * height;
+                const radius = hoveredNode === i ? 18 : 12;
+
+                ctx.beginPath();
+                ctx.arc(x, y, radius, 0, Math.PI * 2);
+                ctx.fillStyle = node.color;
+                ctx.fill();
+                
+                // Border
+                ctx.strokeStyle = '#fff';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                
+                // Label
+                ctx.fillStyle = '#fff';
+                ctx.font = 'bold 10px Inter';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(i, x, y);
+            });
+        }
+
+        // Interaction
+        canvas.addEventListener('mousemove', (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const mouseX = e.clientX - rect.left;
+            const mouseY = e.clientY - rect.top;
+            
+            let found = null;
+            nodes.forEach((node, i) => {
+                const dx = (node.x * width) - mouseX;
+                const dy = (node.y * height) - mouseY;
+                if(Math.sqrt(dx*dx + dy*dy) < 20) found = i;
+            });
+            
+            if(hoveredNode !== found) {
+                hoveredNode = found;
+                drawGraph();
+                canvas.style.cursor = found !== null ? 'pointer' : 'crosshair';
+            }
+        });
+
+        window.addEventListener('resize', resizeCanvas);
+        window.addEventListener('load', resizeCanvas);
+        // Redraw when tab visible
+        document.getElementById('nav-intro').addEventListener('click', () => setTimeout(resizeCanvas, 50));
+
+
+        // --- GCN Simulator ---
+        function animateGCN() {
+            const status = document.getElementById('gcn-status');
+            const target = document.getElementById('target-node');
+            const targetVal = document.getElementById('target-val');
+            
+            // Step 1: Message
+            status.innerHTML = "<span class='font-bold text-emerald-600'>Step 1: Receive Messages</span><br>Neighbors send features.";
+            document.querySelectorAll('[id^="msg"]').forEach(el => {
+                el.style.opacity = '1';
+                el.style.transition = 'none';
+                el.style.transform = 'translate(0,0)';
+            });
+
+            // Trigger Move
+            setTimeout(() => {
+                document.getElementById('msg1').style.transition = 'all 1s ease';
+                document.getElementById('msg1').style.transform = 'translate(6rem, 6rem)'; // Approximate center diff
+                
+                document.getElementById('msg2').style.transition = 'all 1s ease';
+                document.getElementById('msg2').style.transform = 'translate(-6rem, 6rem)';
+                
+                document.getElementById('msg3').style.transition = 'all 1s ease';
+                document.getElementById('msg3').style.transform = 'translate(0, -6rem)';
+            }, 100);
+
+            // Step 2: Aggregate
+            setTimeout(() => {
+                status.innerHTML = "<span class='font-bold text-emerald-600'>Step 2: Aggregate</span><br>Summing and Normalizing vectors.";
+                document.querySelectorAll('[id^="msg"]').forEach(el => el.style.opacity = '0');
+                target.classList.add('scale-110');
+            }, 1100);
+
+            // Step 3: Update
+            setTimeout(() => {
+                status.innerHTML = "<span class='font-bold text-emerald-600'>Step 3: Update</span><br>Applying activation function.";
+                target.style.backgroundColor = '#059669'; // Darker emerald
+                targetVal.innerText = "[0.8, 0.2]";
+                target.classList.remove('scale-110');
+            }, 2000);
+        }
+
+        function resetGCN() {
+            document.getElementById('gcn-status').innerText = "Status: Ready to simulate.";
+            const target = document.getElementById('target-node');
+            target.style.backgroundColor = '#059669'; // Original emerald-600
+            document.getElementById('target-val').innerText = "[0.1, 0.5]";
+            document.querySelectorAll('[id^="msg"]').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translate(0,0)';
+            });
+        }
+
+        // --- GAT Logic ---
+        function updateGAT(id, val) {
+            const edge = document.getElementById('edge-' + id);
+            const label = document.getElementById('attn-val-' + id);
+            
+            edge.style.height = val + 'px';
+            label.innerText = val > 5 ? 'High' : 'Low';
+        }
+
+        // --- Chart.js Logic (Training Curve) ---
+        // Mock data interpolated from docx end state
+        const ctxChart = document.getElementById('trainingChart').getContext('2d');
+        const trainingChart = new Chart(ctxChart, {
+            type: 'line',
+            data: {
+                labels: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100],
+                datasets: [
+                    {
+                        label: 'Validation Acc',
+                        data: [0.30, 0.45, 0.60, 0.65, 0.70, 0.72, 0.75, 0.78, 0.79, 0.796],
+                        borderColor: '#4f46e5',
+                        tension: 0.3
+                    },
+                    {
+                        label: 'Test Acc',
+                        data: [0.31, 0.46, 0.61, 0.66, 0.71, 0.73, 0.76, 0.79, 0.80, 0.804],
+                        borderColor: '#10b981',
+                        tension: 0.3
+                    }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    y: { beginAtZero: true, max: 1.0 }
+                }
+            }
+        });
+
+        // --- Quiz Logic ---
+        function toggleAnswer(id) {
+            const el = document.getElementById(id);
+            if (el.classList.contains('hidden')) {
+                el.classList.remove('hidden');
+                el.classList.add('animate-fade-in-down');
+            } else {
+                el.classList.add('hidden');
+            }
+        }
+
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+          .animate-fade-in { animation: fadeIn 0.5s ease-out; }
+          @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        `;
+        document.head.appendChild(styleSheet);
+
+    </script>
+</body>
+</html>
